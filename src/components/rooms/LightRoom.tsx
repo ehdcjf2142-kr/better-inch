@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { LIGHT_PHRASES, pickPhrase } from '../../phrases'
 import type { Room } from '../../rooms'
 import type { Fragment } from '../../traces'
 import { playGoldenChime } from '../../utils/soundEngine'
 import { GoldFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
 import { RoomIntro } from '../RoomIntro'
+import { RoomNote } from '../RoomNote'
 
 const FLECK_COLORS = ['#fff3cf', '#f6e3a8', '#e9c97a', '#d4a94f']
 const MIN_TAP_GAP_MS = 220
@@ -33,21 +33,16 @@ function makeFlecks(): Fleck[] {
 type Props = {
   room: Room
   fragments: Fragment[]
-  onReserve: (phrase: string) => void
+  memo: string
+  onReserve: () => void
 }
 
-export function LightRoom({ room, fragments, onReserve }: Props) {
+export function LightRoom({ room, fragments, memo, onReserve }: Props) {
   const [bursts, setBursts] = useState<Burst[]>([])
   const medallionRef = useRef<HTMLButtonElement>(null)
   const medallionAnimRef = useRef<Animation | null>(null)
   const timersRef = useRef<Set<number>>(new Set())
   const lastTapAtRef = useRef(0)
-  const latest = fragments.at(-1)
-  const lastPhraseRef = useRef(latest?.phrase)
-
-  useEffect(() => {
-    lastPhraseRef.current = latest?.phrase
-  }, [latest?.phrase])
 
   useEffect(() => {
     const timers = timersRef.current
@@ -64,9 +59,7 @@ export function LightRoom({ room, fragments, onReserve }: Props) {
     lastTapAtRef.current = now
 
     playGoldenChime()
-    const nextPhrase = pickPhrase(LIGHT_PHRASES, lastPhraseRef.current)
-    lastPhraseRef.current = nextPhrase
-    onReserve(nextPhrase)
+    onReserve()
 
     const id = Date.now() + Math.random()
     setBursts((b) => [...b.slice(-(MAX_BURSTS - 1)), { id, flecks: makeFlecks() }])
@@ -133,12 +126,9 @@ export function LightRoom({ room, fragments, onReserve }: Props) {
         </button>
       </div>
 
-      <div className="mt-8 flex min-h-14 max-w-md items-start justify-center short:mt-5">
-        {latest ? (
-          <p key={latest.id} className="phrase-rise font-serif text-[15px] leading-relaxed text-(--room-ink)/90 sm:text-base">
-            {latest.phrase}
-          </p>
-        ) : (
+      <div className="mt-8 flex min-h-14 max-w-md flex-col items-center justify-center gap-2 short:mt-5">
+        <RoomNote room={room} memo={memo} fragments={fragments} />
+        {fragments.length === 0 && (
           <p className="text-sm text-(--room-muted)">금빛 인장을 한 번, 가볍게 톡 눌러 보세요.</p>
         )}
       </div>

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { ChevronsRight } from 'lucide-react'
-import { pickPhrase, RELEASE_PHRASES } from '../../phrases'
 import type { Room } from '../../rooms'
 import type { Fragment } from '../../traces'
 import { playSlideClear, playSoftTick, startSlideBreeze, type SlideBreeze } from '../../utils/soundEngine'
 import { CobaltFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
 import { RoomIntro } from '../RoomIntro'
+import { RoomNote } from '../RoomNote'
 
 const SNAP_AT = 0.85
 const PAD = 8
@@ -34,10 +34,11 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 /
 type Props = {
   room: Room
   fragments: Fragment[]
-  onRelease: (phrase: string) => void
+  memo: string
+  onRelease: () => void
 }
 
-export function ReleaseRoom({ room, fragments, onRelease }: Props) {
+export function ReleaseRoom({ room, fragments, memo, onRelease }: Props) {
   const [view, setView] = useState({ pos: 0, tilt: 0 })
   const [held, setHeld] = useState(false)
   const [cleared, setCleared] = useState(false)
@@ -52,13 +53,6 @@ export function ReleaseRoom({ room, fragments, onRelease }: Props) {
   const breeze = useRef<SlideBreeze | null>(null)
   const rafRef = useRef(0)
   const timersRef = useRef<Set<number>>(new Set())
-  const latest = fragments.at(-1)
-  const lastPhraseRef = useRef(latest?.phrase)
-
-  useEffect(() => {
-    lastPhraseRef.current = latest?.phrase
-  }, [latest?.phrase])
-
   useEffect(() => {
     const timers = timersRef.current
     return () => {
@@ -104,10 +98,7 @@ export function ReleaseRoom({ room, fragments, onRelease }: Props) {
     setView({ pos: 1, tilt: 0 })
     stopBreeze()
     playSlideClear()
-
-    const nextPhrase = pickPhrase(RELEASE_PHRASES, lastPhraseRef.current)
-    lastPhraseRef.current = nextPhrase
-    onRelease(nextPhrase)
+    onRelease()
     setCleared(true)
 
     const id = Date.now() + Math.random()
@@ -293,13 +284,10 @@ export function ReleaseRoom({ room, fragments, onRelease }: Props) {
             <div className="fog-drift absolute -inset-1/4" />
           </div>
 
-          {cleared && latest && (
-            <p
-              key={latest.id}
-              className="phrase-rise absolute inset-0 flex items-center justify-center px-6 text-center font-serif text-[14px] leading-relaxed text-white/95 [animation-delay:350ms] [text-shadow:0_1px_14px_rgb(20_40_90/0.55)] sm:px-10 sm:text-[15px]"
-            >
-              {latest.phrase}
-            </p>
+          {cleared && (
+            <div className="phrase-rise absolute inset-0 flex items-center justify-center px-6 text-center [animation-delay:350ms] [text-shadow:0_1px_14px_rgb(20_40_90/0.55)] sm:px-10">
+              <RoomNote room={room} memo={memo} fragments={fragments} tone="water" />
+            </div>
           )}
 
           <button
@@ -348,6 +336,7 @@ export function ReleaseRoom({ room, fragments, onRelease }: Props) {
           </button>
         ) : (
           <>
+            <RoomNote room={room} memo={memo} fragments={fragments} />
             <p className="text-sm text-(--room-muted)">안개 카드를 잡고 오른쪽 끝까지 스윽 밀어 보세요.</p>
             <p className="text-[11px] text-(--room-muted)/70">밀기가 어려울 때는 카드를 두 번 빠르게 눌러도 비워집니다</p>
           </>

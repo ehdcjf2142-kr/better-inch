@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { GROWTH_PHRASES, pickPhrase } from '../../phrases'
 import type { Room } from '../../rooms'
 import type { Fragment } from '../../traces'
 import { playHoldComplete } from '../../utils/soundEngine'
 import { DewFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
 import { RoomIntro } from '../RoomIntro'
+import { RoomNote } from '../RoomNote'
 
 const HOLD_MS = 1500
 const RING_R = 94
@@ -17,10 +17,11 @@ type HoldSource = 'pointer' | 'keyboard'
 type Props = {
   room: Room
   fragments: Fragment[]
-  onGrow: (phrase: string) => void
+  memo: string
+  onGrow: () => void
 }
 
-export function GrowthRoom({ room, fragments, onGrow }: Props) {
+export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
   const [progress, setProgress] = useState(0)
   const [holding, setHolding] = useState(false)
   const [nudge, setNudge] = useState(false)
@@ -32,12 +33,6 @@ export function GrowthRoom({ room, fragments, onGrow }: Props) {
   const nudgeTimerRef = useRef<number | undefined>(undefined)
   const orbRef = useRef<HTMLDivElement>(null)
   const orbAnimRef = useRef<Animation | null>(null)
-  const latest = fragments.at(-1)
-  const lastPhraseRef = useRef(latest?.phrase)
-
-  useEffect(() => {
-    lastPhraseRef.current = latest?.phrase
-  }, [latest?.phrase])
 
   useEffect(() => {
     const cancelOnBlur = () => {
@@ -71,10 +66,7 @@ export function GrowthRoom({ room, fragments, onGrow }: Props) {
     cancelAnimationFrame(rafRef.current)
     setHolding(false)
     playHoldComplete()
-
-    const nextPhrase = pickPhrase(GROWTH_PHRASES, lastPhraseRef.current)
-    lastPhraseRef.current = nextPhrase
-    onGrow(nextPhrase)
+    onGrow()
 
     orbAnimRef.current?.cancel()
     orbAnimRef.current =
@@ -207,15 +199,16 @@ export function GrowthRoom({ room, fragments, onGrow }: Props) {
         </button>
       </div>
 
-      <div className="mt-8 flex min-h-14 max-w-md items-start justify-center short:mt-5">
+      <div className="mt-8 flex min-h-14 max-w-md flex-col items-center justify-center gap-2 short:mt-5">
         {nudge ? (
           <p className="phrase-rise text-sm text-(--room-accent)">{NUDGE_TEXT}</p>
-        ) : latest ? (
-          <p key={latest.id} className="phrase-rise font-serif text-[15px] leading-relaxed text-(--room-ink)/90 sm:text-base">
-            {latest.phrase}
-          </p>
         ) : (
-          <p className="text-sm text-(--room-muted)">씨앗에 손을 대고 1.5초 동안 지그시 눌러 보세요.</p>
+          <>
+            <RoomNote room={room} memo={memo} fragments={fragments} />
+            {fragments.length === 0 && (
+              <p className="text-sm text-(--room-muted)">씨앗에 손을 대고 1.5초 동안 지그시 눌러 보세요.</p>
+            )}
+          </>
         )}
       </div>
 
