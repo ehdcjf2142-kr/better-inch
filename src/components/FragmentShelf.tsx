@@ -58,9 +58,11 @@ export function FragmentShelf({ title, emptyText, fragments, Icon }: Props) {
             <p className="text-[10px] tracking-wider text-(--room-accent)">
               {timeFormat.format(shownFragment.at)}
             </p>
-            <p className="mt-1 font-serif text-[13px] leading-relaxed text-(--room-ink)">
-              {shownFragment.phrase}
-            </p>
+            {shownFragment.phrase && (
+              <p className="mt-1 font-serif text-[13px] leading-relaxed text-(--room-ink)">
+                {shownFragment.phrase}
+              </p>
+            )}
           </div>
         )}
 

@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Check, Copy, NotebookPen, RotateCcw, X } from 'lucide-react'
-import { useLocalStorage } from '../hooks/useLocalStorage'
+import { type MemoKey, type Memos } from '../notes'
 import { ROOMS, type RoomId } from '../rooms'
 import { playSoftTick } from '../utils/soundEngine'
-
-type MemoKey = 'room1' | 'room2' | 'room3' | 'overall'
 
 const MEMO_TABS: { key: MemoKey; label: string; title: string; heading: string }[] = [
   ...ROOMS.map((room) => ({
@@ -17,8 +15,6 @@ const MEMO_TABS: { key: MemoKey; label: string; title: string; heading: string }
 ]
 
 const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'long' })
-
-const EMPTY_MEMOS: Record<MemoKey, string> = { room1: '', room2: '', room3: '', overall: '' }
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -40,15 +36,16 @@ async function copyText(text: string): Promise<boolean> {
 type Props = {
   activeRoom: RoomId
   open: boolean
+  memos: Memos
+  onMemosChange: Dispatch<SetStateAction<Memos>>
   onToggle: () => void
   onClose: () => void
   onResetTraces: () => void
 }
 
-export function MemoDrawer({ activeRoom, open, onToggle, onClose, onResetTraces }: Props) {
+export function MemoDrawer({ activeRoom, open, memos, onMemosChange, onToggle, onClose, onResetTraces }: Props) {
   const roomTab: MemoKey = `room${activeRoom}`
   const [tab, setTab] = useState<MemoKey>(roomTab)
-  const [memos, setMemos] = useLocalStorage('better-inch:memos', EMPTY_MEMOS)
   const [copied, setCopied] = useState(false)
   const [resetStage, setResetStage] = useState<'idle' | 'confirm' | 'done'>('idle')
   const panelRef = useRef<HTMLDivElement>(null)
@@ -155,7 +152,7 @@ export function MemoDrawer({ activeRoom, open, onToggle, onClose, onResetTraces 
 
         <textarea
           value={memos[tab]}
-          onChange={(e) => setMemos((m) => ({ ...m, [tab]: e.target.value }))}
+          onChange={(e) => onMemosChange((m) => ({ ...m, [tab]: e.target.value }))}
           placeholder={`${current.title}에서 떠오른 기획 아이디어를 적어 두세요.`}
           rows={6}
           className="mt-3 w-full resize-none rounded-xl border border-(--room-ink)/10 bg-white/70 p-3 text-sm leading-relaxed text-(--room-ink) transition-colors duration-300 placeholder:text-(--room-muted)/70 focus:border-(--room-accent)/50 focus:outline-none"

@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Sparkle } from 'lucide-react'
+import { latestLine, memoKey, type Memos } from '../notes'
 import { ROOMS, type RoomId } from '../rooms'
 import type { Traces } from '../traces'
 
 type Props = {
   activeRoom: RoomId
   traces: Traces
+  memos: Memos
   onSelectRoom: (id: RoomId) => void
   suppressed?: boolean
 }
 
-export function ComparisonStrip({ activeRoom, traces, onSelectRoom, suppressed = false }: Props) {
+export function ComparisonStrip({ activeRoom, traces, memos, onSelectRoom, suppressed = false }: Props) {
   const [previewId, setPreviewId] = useState<RoomId | null>(null)
 
   const counts = ROOMS.map((room) => traces[room.id].length)
@@ -19,7 +21,8 @@ export function ComparisonStrip({ activeRoom, traces, onSelectRoom, suppressed =
 
   const activePreviewId = suppressed ? null : previewId
   const previewRoom = ROOMS.find((r) => r.id === activePreviewId)
-  const previewPhrase = activePreviewId ? traces[activePreviewId].at(-1)?.phrase : undefined
+  const previewLine = activePreviewId ? latestLine(memos[memoKey(activePreviewId)]) : ''
+  const previewGesture = previewRoom?.gesture
 
   return (
     <div className="fixed inset-x-4 bottom-4 z-20 mx-auto flex max-w-fit flex-col items-center sm:bottom-6">
@@ -29,10 +32,10 @@ export function ComparisonStrip({ activeRoom, traces, onSelectRoom, suppressed =
           className="fade-rise pointer-events-none absolute bottom-full left-1/2 mb-2.5 w-[min(19.5rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-(--room-ink)/10 bg-white/92 px-4 py-3 text-center shadow-[0_12px_32px_-12px_rgb(0_0_0/0.25)] backdrop-blur-md [animation-duration:380ms]"
         >
           <p className="text-[10px] tracking-wider text-(--room-accent)">
-            {previewRoom.id}번 · {previewRoom.tabLabel} · 마지막으로 마주친 문구
+            {previewRoom.id}번 · {previewRoom.tabLabel} · 마지막으로 남긴 줄
           </p>
           <p className="mt-1 font-serif text-[13px] leading-relaxed text-(--room-ink)">
-            {previewPhrase ?? '아직 마주친 문구가 없습니다'}
+            {previewLine || (traces[previewRoom.id].length > 0 ? previewGesture : '아직 남긴 줄이 없습니다')}
           </p>
         </div>
       )}
