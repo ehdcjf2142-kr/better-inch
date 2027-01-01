@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playGoldenChime } from '../../utils/soundEngine'
@@ -8,7 +9,7 @@ import { QuietLine } from '../QuietLine'
 
 const MIN_TAP_GAP_MS = 220
 
-type Pop = { id: number }
+type Pop = { id: number; x: number; y: number; dx: number }
 
 type Props = {
   fragments: Fragment[]
@@ -50,8 +51,12 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
     onReserve()
 
     const id = Date.now()
-    setPops((current) => [...current.slice(-2), { id }])
-    later(() => setPops((current) => current.filter((pop) => pop.id !== id)), 900)
+    const box = medallionRef.current?.getBoundingClientRect()
+    const x = box ? box.left + box.width / 2 : window.innerWidth / 2
+    const y = box ? box.top + box.height / 2 : window.innerHeight / 2
+    const dx = (Math.random() > 0.5 ? 1 : -1) * (28 + Math.random() * 36)
+    setPops((current) => [...current.slice(-3), { id, x, y, dx }])
+    later(() => setPops((current) => current.filter((pop) => pop.id !== id)), 1400)
 
     medallionAnimRef.current?.cancel()
     medallionAnimRef.current =
@@ -65,17 +70,6 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
     <section className="fade-rise flex w-full max-w-xl flex-col items-center text-center">
       <div className="relative mt-4 flex size-44 items-center justify-center short:size-36">
         <div aria-hidden className="medallion-halo absolute -inset-10 rounded-full" />
-
-        <div aria-hidden className="pointer-events-none absolute -top-7 left-1/2 h-7 w-16 -translate-x-1/2">
-          {pops.map((pop) => (
-            <span
-              key={pop.id}
-              className="word-pop absolute top-2 left-1/2 -ml-3 font-serif text-[13px] text-[#7a5c28]"
-            >
-              톡
-            </span>
-          ))}
-        </div>
 
         <button
           ref={medallionRef}
@@ -100,6 +94,20 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
         <div className="mt-6">
           <QuietLine memo={memo} yesterday={yesterdayLine(fragments)} onChange={onWrite} />
         </div>
+      )}
+
+      {createPortal(
+        pops.map((pop) => (
+          <span
+            key={pop.id}
+            aria-hidden
+            className="word-drop pointer-events-none fixed z-[80] font-serif text-[13px] text-[#6d5424]"
+            style={{ left: pop.x, top: pop.y, '--dx': `${pop.dx}px` } as CSSProperties}
+          >
+            톡
+          </span>
+        )),
+        document.body,
       )}
     </section>
   )

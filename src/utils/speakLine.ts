@@ -17,8 +17,9 @@ export function speakQuietly(text: string): void {
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.voice = voice
   utterance.lang = voice.lang
-  utterance.rate = 0.92
-  utterance.volume = 0.42
+  utterance.rate = 0.68
+  utterance.pitch = 0.72
+  utterance.volume = 0.4
   synth.speak(utterance)
 }
 

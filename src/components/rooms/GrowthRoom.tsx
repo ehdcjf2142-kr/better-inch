@@ -6,8 +6,8 @@ import { DewFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
 import { QuietLine } from '../QuietLine'
 
-const STAY_MS = 8000
-const LIGHT_HOLD_MS = 700
+const STAY_MS = 5000
+const HOLD_MS = 1500
 const RING_R = 94
 const RING_LENGTH = 2 * Math.PI * RING_R
 
@@ -22,7 +22,7 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
   const [stay, setStay] = useState(0)
   const onGrowRef = useRef(onGrow)
   const stayStartRef = useRef(performance.now())
-  const holdTimerRef = useRef<number | undefined>(undefined)
+  const holdStartRef = useRef<number | null>(null)
   const holdingRef = useRef(false)
   const rafRef = useRef(0)
 
@@ -32,6 +32,7 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
     if (withSound) playSoftTick()
     onGrowRef.current()
     stayStartRef.current = performance.now()
+    holdStartRef.current = holdingRef.current ? performance.now() : null
     setStay(0)
   }
 
@@ -39,7 +40,17 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
     const tick = (now: number) => {
       if (document.hidden) {
         stayStartRef.current = now
+        holdStartRef.current = null
+        holdingRef.current = false
         setStay(0)
+      } else if (holdingRef.current && holdStartRef.current !== null) {
+        const progress = Math.min((now - holdStartRef.current) / HOLD_MS, 1)
+        setStay(progress)
+        if (progress >= 1) {
+          holdingRef.current = false
+          holdStartRef.current = null
+          leaveTrace(true)
+        }
       } else {
         const progress = Math.min((now - stayStartRef.current) / STAY_MS, 1)
         setStay(progress)
@@ -48,32 +59,28 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
       rafRef.current = requestAnimationFrame(tick)
     }
     rafRef.current = requestAnimationFrame(tick)
-    return () => {
-      cancelAnimationFrame(rafRef.current)
-      window.clearTimeout(holdTimerRef.current)
-    }
+    return () => cancelAnimationFrame(rafRef.current)
   }, [])
 
   const beginHold = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     holdingRef.current = true
-    window.clearTimeout(holdTimerRef.current)
-    holdTimerRef.current = window.setTimeout(() => {
-      if (!holdingRef.current) return
-      holdingRef.current = false
-      leaveTrace(true)
-    }, LIGHT_HOLD_MS)
+    holdStartRef.current = performance.now()
+    setStay(0)
   }
 
   const endHold = () => {
+    if (!holdingRef.current) return
     holdingRef.current = false
-    window.clearTimeout(holdTimerRef.current)
+    holdStartRef.current = null
+    stayStartRef.current = performance.now()
+    setStay(0)
   }
 
   return (
     <section className="fade-rise flex w-full max-w-xl flex-col items-center text-center">
       <div className="relative mt-4 size-48 short:size-40">
-        <div aria-hidden className="growth-halo absolute -inset-8 rounded-full" style={{ opacity: 0.5 + stay * 0.4 }} />
+        <div aria-hidden className="growth-halo absolute -inset-8 rounded-full" style={{ opacity: 0.45 + stay * 0.55 }} />
 
         <button
           type="button"
@@ -86,24 +93,27 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
           className="relative size-full touch-none rounded-full select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-(--room-accent)/40 focus-visible:outline-none"
         >
           <svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-            <circle cx="100" cy="100" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-(--room-accent)/20" />
+            <circle cx="100" cy="100" r={RING_R} fill="none" stroke="currentColor" strokeWidth="2" className="text-(--room-accent)/20" />
             <circle
               cx="100"
               cy="100"
               r={RING_R}
               fill="none"
               stroke="currentColor"
-              strokeWidth="3.5"
+              strokeWidth="5"
               strokeLinecap="round"
               strokeDasharray={RING_LENGTH}
               strokeDashoffset={RING_LENGTH * (1 - stay)}
               className="stay-ring text-(--room-accent)"
-              style={{ opacity: 0.55 + stay * 0.4 }}
+              style={{ opacity: stay > 0 ? 1 : 0 }}
             />
           </svg>
 
           <div className="absolute inset-3">
-            <div className="size-full rounded-full bg-radial-[at_35%_30%] from-white/90 via-(--room-soft)/70 to-(--room-soft)/20 shadow-[inset_0_0_0_1px_rgb(63_122_94/0.12),0_20px_40px_-24px_rgb(63_122_94/0.5)]">
+            <div
+              className="size-full rounded-full bg-radial-[at_35%_30%] from-white/90 via-(--room-soft)/70 to-(--room-soft)/20 shadow-[inset_0_0_0_1px_rgb(63_122_94/0.12),0_20px_40px_-24px_rgb(63_122_94/0.5)]"
+              style={{ transform: `scale(${1 + stay * 0.08})` }}
+            >
               <Bloom count={fragments.length} />
             </div>
           </div>
