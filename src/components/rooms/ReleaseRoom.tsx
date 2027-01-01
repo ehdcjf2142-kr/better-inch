@@ -239,14 +239,9 @@ export function ReleaseRoom({ fragments, onRelease }: Props) {
       <div className="relative mt-8 w-full max-w-md short:mt-4">
         {ripples.map((id) => (
           <div key={id} aria-hidden className="pointer-events-none absolute inset-0">
-            <span className="water-wash absolute top-1/2 left-1/2 -mt-20 -ml-20 size-40 rounded-full" />
-            {[0, 260, 560, 900].map((delay) => (
-              <span
-                key={delay}
-                className="water-ripple absolute top-1/2 left-1/2 -mt-20 -ml-20 size-40 rounded-full border border-[#4a74c0]/40"
-                style={{ animationDelay: `${delay}ms` }}
-              />
-            ))}
+            <span className="lake-stone absolute top-1/2 left-1/2 size-2.5 rounded-full" />
+            <span className="lake-ripple absolute top-1/2 left-1/2 size-40 rounded-full" />
+            <span className="lake-ripple lake-ripple-late absolute top-1/2 left-1/2 size-40 rounded-full" />
           </div>
         ))}
 

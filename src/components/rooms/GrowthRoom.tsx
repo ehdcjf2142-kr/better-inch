@@ -2,24 +2,25 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { stayLineAt } from '../../adviceLines'
 import { todayFragments, yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
-import { playSoftTick } from '../../utils/soundEngine'
+import { playSoftTick, startStayWater } from '../../utils/soundEngine'
 import { speakQuietly } from '../../utils/speakLine'
 import { AdviceStack } from '../AdviceStack'
 import { QuietLine } from '../QuietLine'
 
 const STAY_MS = 5000
-const HOLD_MS = 1500
+const HOLD_MS = 5000
 const RING_R = 94
 const RING_LENGTH = 2 * Math.PI * RING_R
 
 type Props = {
   fragments: Fragment[]
   memo: string
+  soundOn: boolean
   onGrow: (phrase: string) => void
   onWrite: (line: string) => void
 }
 
-export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
+export function GrowthRoom({ fragments, memo, soundOn, onGrow, onWrite }: Props) {
   const [stay, setStay] = useState(0)
   const onGrowRef = useRef(onGrow)
   const fragmentsRef = useRef(fragments)
@@ -27,19 +28,35 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
   const holdStartRef = useRef<number | null>(null)
   const holdingRef = useRef(false)
   const rafRef = useRef(0)
+  const [settled, setSettled] = useState(false)
 
   onGrowRef.current = onGrow
   fragmentsRef.current = fragments
+
+  const adviceCount = fragments.filter((fragment) => fragment.phrase.trim()).length
+  const cycle = adviceCount % 5
+  const bloom = settled ? 1 : Math.min((cycle + stay) / 5, 1)
 
   const leaveTrace = (withSound: boolean) => {
     if (withSound) playSoftTick()
     const phrase = stayLineAt(fragmentsRef.current.filter((fragment) => fragment.phrase.trim()).length)
     onGrowRef.current(phrase)
     speakQuietly(phrase)
+    const nextCount = fragmentsRef.current.filter((fragment) => fragment.phrase.trim()).length + 1
+    if (nextCount % 5 === 0) {
+      setSettled(true)
+      window.setTimeout(() => setSettled(false), 900)
+    }
     stayStartRef.current = performance.now()
     holdStartRef.current = holdingRef.current ? performance.now() : null
     setStay(0)
   }
+
+  useEffect(() => {
+    if (!soundOn) return
+    const water = startStayWater()
+    return () => water?.stop()
+  }, [soundOn])
 
   useEffect(() => {
     const tick = (now: number) => {
@@ -117,15 +134,19 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
           <div className="absolute inset-3">
             <div
               className="size-full rounded-full bg-radial-[at_35%_30%] from-white/90 via-(--room-soft)/70 to-(--room-soft)/20 shadow-[inset_0_0_0_1px_rgb(63_122_94/0.12),0_20px_40px_-24px_rgb(63_122_94/0.5)]"
-              style={{ transform: `scale(${1 + stay * 0.08})` }}
+              style={{ transform: `scale(${0.46 + bloom * 0.54})`, transition: settled ? 'transform 800ms ease' : 'none' }}
             >
-              <Bloom count={fragments.length} />
+              <Bloom count={Math.max(1, Math.round(bloom * 8))} />
             </div>
           </div>
         </button>
       </div>
 
       {fragments.length === 0 && <p className="mt-6 font-serif text-base text-(--room-muted)">머묾</p>}
+
+      {adviceCount === 0 && (
+        <p className="mt-3 font-serif text-[13px] text-(--room-muted)/55">5초간의 휴식</p>
+      )}
 
       <AdviceStack
         lines={todayFragments(fragments).map((fragment) => fragment.phrase.trim()).filter(Boolean)}

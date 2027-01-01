@@ -6,7 +6,12 @@ type Props = {
 export function AskPopup({ question, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center px-5 pb-16 sm:items-center sm:pb-0">
-      <button type="button" aria-label="닫기" className="absolute inset-0 bg-[rgb(28_36_51/0.16)]" onClick={onClose} />
+      <button
+        type="button"
+        aria-label="지금은 괜찮아요"
+        className="absolute inset-0 bg-[rgb(28_36_51/0.16)]"
+        onClick={onClose}
+      />
       <div
         role="dialog"
         aria-modal="true"
@@ -17,9 +22,16 @@ export function AskPopup({ question, onClose }: Props) {
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 rounded-full px-4 py-1.5 text-sm text-(--room-muted) transition-colors hover:text-(--room-ink)"
+          className="mt-5 rounded-full bg-(--room-ink)/8 px-4 py-1.5 text-sm text-(--room-ink)/85 transition-colors hover:text-(--room-ink)"
         >
-          닫기
+          네, 그럴게요
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-2 block w-full text-sm text-(--room-muted)/80 transition-colors hover:text-(--room-muted)"
+        >
+          지금은 괜찮아요
         </button>
       </div>
     </div>

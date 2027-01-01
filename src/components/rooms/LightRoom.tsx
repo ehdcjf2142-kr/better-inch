@@ -22,7 +22,6 @@ type Props = {
 export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
   const [pops, setPops] = useState<Pop[]>([])
   const medallionRef = useRef<HTMLButtonElement>(null)
-  const medallionAnimRef = useRef<Animation | null>(null)
   const timersRef = useRef<Set<number>>(new Set())
   const lastTapAtRef = useRef(0)
 
@@ -31,7 +30,6 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
     return () => {
       timers.forEach((id) => window.clearTimeout(id))
       timers.clear()
-      medallionAnimRef.current?.cancel()
     }
   }, [])
 
@@ -62,12 +60,9 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
     setPops((current) => [...current.slice(-3), { id, x, y, dx }])
     later(() => setPops((current) => current.filter((pop) => pop.id !== id)), 1400)
 
-    medallionAnimRef.current?.cancel()
-    medallionAnimRef.current =
-      medallionRef.current?.animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(0.98)' }, { transform: 'scale(1)' }],
-        { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-      ) ?? null
+    medallionRef.current?.classList.remove('tap-press')
+    void medallionRef.current?.offsetWidth
+    medallionRef.current?.classList.add('tap-press')
   }
 
   return (
@@ -90,6 +85,10 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
         <p className="mt-6 font-serif text-base text-(--room-muted)">톡</p>
       )}
 
+      {todayFragments(fragments).every((fragment) => !fragment.phrase.trim()) && (
+        <p className="mt-3 font-serif text-[13px] text-(--room-muted)/55">5번 두드려보세요</p>
+      )}
+
       <AdviceStack
         lines={todayFragments(fragments).map((fragment) => fragment.phrase.trim()).filter(Boolean)}
         faint={yesterdayLine(fragments)}
@@ -106,7 +105,7 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
           <span
             key={pop.id}
             aria-hidden
-            className="word-drop pointer-events-none fixed z-[80] font-serif text-[13px] text-[#6d5424]"
+            className="word-drop pointer-events-none fixed z-[80] font-serif text-[22px] text-[#5c4318]"
             style={{ left: pop.x, top: pop.y, '--dx': `${pop.dx}px` } as CSSProperties}
           >
             톡

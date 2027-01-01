@@ -92,6 +92,7 @@ export default function App() {
           <GrowthRoom
             fragments={traces[2]}
             memo={memos.room2}
+            soundOn={soundOn}
             onGrow={(phrase) => addFragment(2, phrase)}
             onWrite={(line) => writeLine(2, line)}
           />
