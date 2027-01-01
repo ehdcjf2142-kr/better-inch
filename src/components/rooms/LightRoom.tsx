@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playGoldenChime } from '../../utils/soundEngine'
@@ -7,9 +7,8 @@ import { FragmentShelf } from '../FragmentShelf'
 import { QuietLine } from '../QuietLine'
 
 const MIN_TAP_GAP_MS = 220
-const POP_LETTERS = ['ㅌ', 'ㅗ', 'ㄱ']
 
-type Pop = { id: number; letter: string; x: number; delay: number }
+type Pop = { id: number }
 
 type Props = {
   fragments: Fragment[]
@@ -50,15 +49,9 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
     playGoldenChime()
     onReserve()
 
-    const batch = Date.now()
-    const next = POP_LETTERS.map((letter, i) => ({
-      id: batch + i,
-      letter,
-      x: (i - 1) * 14 + (Math.random() * 6 - 3),
-      delay: i * 45,
-    }))
-    setPops((current) => [...current.slice(-6), ...next])
-    later(() => setPops((current) => current.filter((pop) => pop.id < batch || pop.id > batch + 2)), 1000)
+    const id = Date.now()
+    setPops((current) => [...current.slice(-2), { id }])
+    later(() => setPops((current) => current.filter((pop) => pop.id !== id)), 900)
 
     medallionAnimRef.current?.cancel()
     medallionAnimRef.current =
@@ -73,14 +66,13 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
       <div className="relative mt-4 flex size-44 items-center justify-center short:size-36">
         <div aria-hidden className="medallion-halo absolute -inset-10 rounded-full" />
 
-        <div aria-hidden className="pointer-events-none absolute -top-8 left-1/2 h-8 w-24 -translate-x-1/2">
+        <div aria-hidden className="pointer-events-none absolute -top-7 left-1/2 h-7 w-16 -translate-x-1/2">
           {pops.map((pop) => (
             <span
               key={pop.id}
-              className="letter-pop absolute top-3 left-1/2 -ml-1.5 font-serif text-[13px] text-[#7a5c28]"
-              style={{ '--x': `${pop.x}px`, animationDelay: `${pop.delay}ms` } as CSSProperties}
+              className="word-pop absolute top-2 left-1/2 -ml-3 font-serif text-[13px] text-[#7a5c28]"
             >
-              {pop.letter}
+              톡
             </span>
           ))}
         </div>

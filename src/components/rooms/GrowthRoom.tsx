@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { todayFragments, yesterdayLine } from '../../notes'
+import { yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playSoftTick } from '../../utils/soundEngine'
 import { DewFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
 import { QuietLine } from '../QuietLine'
 
-const STAY_MS = 5000
+const STAY_MS = 8000
 const LIGHT_HOLD_MS = 700
 const RING_R = 94
 const RING_LENGTH = 2 * Math.PI * RING_R
@@ -70,9 +70,6 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
     window.clearTimeout(holdTimerRef.current)
   }
 
-  const todayCount = todayFragments(fragments).length
-  const earlierCount = fragments.length - todayCount
-
   return (
     <section className="fade-rise flex w-full max-w-xl flex-col items-center text-center">
       <div className="relative mt-4 size-48 short:size-40">
@@ -89,19 +86,19 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
           className="relative size-full touch-none rounded-full select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-(--room-accent)/40 focus-visible:outline-none"
         >
           <svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-            <circle cx="100" cy="100" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1" className="text-(--room-accent)/15" />
+            <circle cx="100" cy="100" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-(--room-accent)/20" />
             <circle
               cx="100"
               cy="100"
               r={RING_R}
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="3.5"
               strokeLinecap="round"
               strokeDasharray={RING_LENGTH}
               strokeDashoffset={RING_LENGTH * (1 - stay)}
               className="stay-ring text-(--room-accent)"
-              style={{ opacity: 0.35 + stay * 0.5 }}
+              style={{ opacity: 0.55 + stay * 0.4 }}
             />
           </svg>
 
@@ -113,16 +110,7 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
         </button>
       </div>
 
-      <div className="mt-6 flex max-w-xs flex-wrap items-end justify-center gap-1" aria-hidden>
-        {Array.from({ length: Math.min(earlierCount, 10) }, (_, i) => (
-          <span key={`earlier-${i}`} className="inch-layer inch-layer-earlier" style={{ height: `${14 + (i % 5) * 3}px` }} />
-        ))}
-        {Array.from({ length: Math.min(todayCount, 18) }, (_, i) => (
-          <span key={`today-${i}`} className="inch-layer" style={{ height: `${16 + (i % 6) * 3}px` }} />
-        ))}
-      </div>
-
-      {fragments.length === 0 && <p className="mt-5 font-serif text-base text-(--room-muted)">머묾</p>}
+      {fragments.length === 0 && <p className="mt-6 font-serif text-base text-(--room-muted)">머묾</p>}
 
       <div className="mt-6 w-full short:mt-4">
         <FragmentShelf fragments={fragments} Icon={DewFragmentIcon} />

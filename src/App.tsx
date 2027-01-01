@@ -8,6 +8,7 @@ import { EMPTY_MEMOS, latestLine, memoKey } from './notes'
 import { ROOMS, roomStyle, type RoomId } from './rooms'
 import { createFragment, EMPTY_TRACES, withoutLegacyPhrases } from './traces'
 import { isSoundEnabled, playSoftTick, setSoundEnabled } from './utils/soundEngine'
+import { stopSpeaking } from './utils/speakLine'
 
 export default function App() {
   const [activeRoom, setActiveRoom] = useState<RoomId>(1)
@@ -22,6 +23,10 @@ export default function App() {
     setTraces((current) => withoutLegacyPhrases(current))
   }, [setTraces])
 
+  useEffect(() => {
+    window.speechSynthesis?.getVoices()
+  }, [])
+
   const addFragment = (id: RoomId, phrase?: string) =>
     setTraces((t) => ({
       ...t,
@@ -33,6 +38,7 @@ export default function App() {
 
   const selectRoom = (id: RoomId) => {
     if (id === activeRoom) return
+    stopSpeaking()
     playSoftTick()
     setActiveRoom(id)
   }
@@ -41,7 +47,8 @@ export default function App() {
     const next = !soundOn
     setSoundEnabled(next)
     setSoundOn(next)
-    playSoftTick()
+    if (!next) stopSpeaking()
+    else playSoftTick()
   }
 
   return (

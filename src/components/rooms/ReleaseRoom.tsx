@@ -3,6 +3,7 @@ import { yesterdayLine } from '../../notes'
 import { liftLineAt } from '../../liftLines'
 import type { Fragment } from '../../traces'
 import { playSlideClear, startSlideBreeze, type SlideBreeze } from '../../utils/soundEngine'
+import { speakQuietly, stopSpeaking } from '../../utils/speakLine'
 import { CobaltFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
 
@@ -59,6 +60,7 @@ export function ReleaseRoom({ fragments, onRelease }: Props) {
       grab.current = null
       breeze.current?.stop()
       breeze.current = null
+      stopSpeaking()
     }
   }, [])
 
@@ -98,6 +100,7 @@ export function ReleaseRoom({ fragments, onRelease }: Props) {
     const nextLine = liftLineAt(fragments.length)
     setLine(nextLine)
     onRelease(nextLine)
+    speakQuietly(nextLine)
     setCleared(true)
 
     const id = Date.now() + Math.random()
