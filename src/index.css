@@ -131,10 +131,21 @@
   }
 }
 
-.remainder-tray {
-  position: relative;
-  border-radius: 1rem;
-  background: color-mix(in srgb, var(--room-soft) 40%, transparent);
+.advice-stack {
+  min-height: 4.5rem;
+}
+
+.advice-line {
+  margin: 0;
+  padding: 0.2rem 0;
+  transition:
+    transform 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 640ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.advice-leave {
+  opacity: 0;
+  transform: translateY(12px);
 }
 
 .stay-ring {
@@ -436,8 +447,10 @@
   .water-shimmer,
   .fog-card-in,
   .nudge-right,
-  .word-drop {
+  .word-drop,
+  .advice-line {
     animation: none;
+    transition: none;
   }
   .card-dissolve {
     animation: none;

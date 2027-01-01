@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { yesterdayLine } from '../../notes'
+import { tapLineAt } from '../../adviceLines'
+import { todayFragments, yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playGoldenChime } from '../../utils/soundEngine'
-import { GoldFragmentIcon } from '../fragmentIcons'
-import { FragmentShelf } from '../FragmentShelf'
+import { speakQuietly } from '../../utils/speakLine'
+import { AdviceStack } from '../AdviceStack'
 import { QuietLine } from '../QuietLine'
 
 const MIN_TAP_GAP_MS = 220
@@ -14,7 +15,7 @@ type Pop = { id: number; x: number; y: number; dx: number }
 type Props = {
   fragments: Fragment[]
   memo: string
-  onReserve: () => void
+  onReserve: (phrase?: string) => void
   onWrite: (line: string) => void
 }
 
@@ -48,7 +49,10 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
     lastTapAtRef.current = now
 
     playGoldenChime()
-    onReserve()
+    const nextCount = fragments.length + 1
+    const phrase = nextCount % 5 === 0 ? tapLineAt(nextCount / 5 - 1) : undefined
+    onReserve(phrase)
+    if (phrase) speakQuietly(phrase)
 
     const id = Date.now()
     const box = medallionRef.current?.getBoundingClientRect()
@@ -86,9 +90,10 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
         <p className="mt-6 font-serif text-base text-(--room-muted)">톡</p>
       )}
 
-      <div className="mt-8 w-full short:mt-5">
-        <FragmentShelf fragments={fragments} Icon={GoldFragmentIcon} />
-      </div>
+      <AdviceStack
+        lines={todayFragments(fragments).map((fragment) => fragment.phrase.trim()).filter(Boolean)}
+        faint={yesterdayLine(fragments)}
+      />
 
       {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (
         <div className="mt-6">

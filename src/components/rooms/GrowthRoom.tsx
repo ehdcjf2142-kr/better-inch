@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { yesterdayLine } from '../../notes'
+import { stayLineAt } from '../../adviceLines'
+import { todayFragments, yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playSoftTick } from '../../utils/soundEngine'
-import { DewFragmentIcon } from '../fragmentIcons'
-import { FragmentShelf } from '../FragmentShelf'
+import { speakQuietly } from '../../utils/speakLine'
+import { AdviceStack } from '../AdviceStack'
 import { QuietLine } from '../QuietLine'
 
 const STAY_MS = 5000
@@ -14,23 +15,27 @@ const RING_LENGTH = 2 * Math.PI * RING_R
 type Props = {
   fragments: Fragment[]
   memo: string
-  onGrow: () => void
+  onGrow: (phrase: string) => void
   onWrite: (line: string) => void
 }
 
 export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
   const [stay, setStay] = useState(0)
   const onGrowRef = useRef(onGrow)
+  const fragmentsRef = useRef(fragments)
   const stayStartRef = useRef(performance.now())
   const holdStartRef = useRef<number | null>(null)
   const holdingRef = useRef(false)
   const rafRef = useRef(0)
 
   onGrowRef.current = onGrow
+  fragmentsRef.current = fragments
 
   const leaveTrace = (withSound: boolean) => {
     if (withSound) playSoftTick()
-    onGrowRef.current()
+    const phrase = stayLineAt(fragmentsRef.current.filter((fragment) => fragment.phrase.trim()).length)
+    onGrowRef.current(phrase)
+    speakQuietly(phrase)
     stayStartRef.current = performance.now()
     holdStartRef.current = holdingRef.current ? performance.now() : null
     setStay(0)
@@ -122,9 +127,10 @@ export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
 
       {fragments.length === 0 && <p className="mt-6 font-serif text-base text-(--room-muted)">머묾</p>}
 
-      <div className="mt-6 w-full short:mt-4">
-        <FragmentShelf fragments={fragments} Icon={DewFragmentIcon} />
-      </div>
+      <AdviceStack
+        lines={todayFragments(fragments).map((fragment) => fragment.phrase.trim()).filter(Boolean)}
+        faint={yesterdayLine(fragments)}
+      />
 
       {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (
         <div className="mt-6">

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { askLineAt } from './askLines'
+import { AskPopup } from './components/AskPopup'
 import { Header } from './components/Header'
 import { GrowthRoom } from './components/rooms/GrowthRoom'
 import { LightRoom } from './components/rooms/LightRoom'
 import { ReleaseRoom } from './components/rooms/ReleaseRoom'
 import { useLocalStorage } from './hooks/useLocalStorage'
-import { EMPTY_MEMOS, latestLine, memoKey } from './notes'
+import { EMPTY_MEMOS, memoKey } from './notes'
 import { ROOMS, roomStyle, type RoomId } from './rooms'
 import { createFragment, EMPTY_TRACES, withoutLegacyPhrases } from './traces'
 import { isSoundEnabled, playSoftTick, setSoundEnabled } from './utils/soundEngine'
@@ -15,6 +17,13 @@ export default function App() {
   const [soundOn, setSoundOn] = useState(isSoundEnabled)
   const [traces, setTraces] = useLocalStorage('better-inch:traces', EMPTY_TRACES)
   const [memos, setMemos] = useLocalStorage('better-inch:memos', EMPTY_MEMOS)
+  const [ask, setAsk] = useState('')
+  const adviceCount = useRef(
+    ([1, 2, 3] as const).reduce(
+      (count, id) => count + traces[id].filter((fragment) => fragment.phrase.trim()).length,
+      0,
+    ),
+  )
 
   const room = ROOMS.find((r) => r.id === activeRoom)!
   const warmed = traces[1].length + traces[2].length + traces[3].length > 0
@@ -27,11 +36,16 @@ export default function App() {
     window.speechSynthesis?.getVoices()
   }, [])
 
-  const addFragment = (id: RoomId, phrase?: string) =>
+  const addFragment = (id: RoomId, phrase?: string) => {
+    const line = phrase ?? ''
     setTraces((t) => ({
       ...t,
-      [id]: [...t[id], createFragment(phrase ?? latestLine(memos[memoKey(id)]))],
+      [id]: [...t[id], createFragment(line)],
     }))
+    if (!phrase) return
+    adviceCount.current += 1
+    if (adviceCount.current % 5 === 0) setAsk(askLineAt(adviceCount.current / 5 - 1))
+  }
 
   const writeLine = (id: RoomId, line: string) =>
     setMemos((current) => ({ ...current, [memoKey(id)]: line }))
@@ -70,7 +84,7 @@ export default function App() {
           <LightRoom
             fragments={traces[1]}
             memo={memos.room1}
-            onReserve={() => addFragment(1)}
+            onReserve={(phrase) => addFragment(1, phrase)}
             onWrite={(line) => writeLine(1, line)}
           />
         )}
@@ -78,7 +92,7 @@ export default function App() {
           <GrowthRoom
             fragments={traces[2]}
             memo={memos.room2}
-            onGrow={() => addFragment(2)}
+            onGrow={(phrase) => addFragment(2, phrase)}
             onWrite={(line) => writeLine(2, line)}
           />
         )}
@@ -86,6 +100,8 @@ export default function App() {
           <ReleaseRoom fragments={traces[3]} onRelease={(line) => addFragment(3, line)} />
         )}
       </main>
+
+      {ask && <AskPopup question={ask} onClose={() => setAsk('')} />}
     </div>
   )
 }

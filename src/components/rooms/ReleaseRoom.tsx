@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { yesterdayLine } from '../../notes'
+import { todayFragments, yesterdayLine } from '../../notes'
 import { liftLineAt } from '../../liftLines'
 import type { Fragment } from '../../traces'
 import { playSlideClear, startSlideBreeze, type SlideBreeze } from '../../utils/soundEngine'
 import { speakQuietly, stopSpeaking } from '../../utils/speakLine'
-import { CobaltFragmentIcon } from '../fragmentIcons'
-import { FragmentShelf } from '../FragmentShelf'
+import { AdviceStack } from '../AdviceStack'
 
 const SNAP_AT = 0.88
 const PAD = 8
@@ -317,15 +316,10 @@ export function ReleaseRoom({ fragments, onRelease }: Props) {
         <p className="mt-6 font-serif text-base text-(--room-muted)">밀기</p>
       )}
 
-      {(line || yesterdayLine(fragments)) && (
-        <p className={`phrase-rise mt-6 max-w-sm font-serif text-[15px] leading-relaxed ${line ? 'text-(--room-ink)/85' : 'text-(--room-muted)/70'}`}>
-          {line || yesterdayLine(fragments)}
-        </p>
-      )}
-
-      <div className="mt-7 w-full short:mt-4">
-        <FragmentShelf fragments={fragments} Icon={CobaltFragmentIcon} />
-      </div>
+      <AdviceStack
+        lines={todayFragments(fragments).map((fragment) => fragment.phrase.trim()).filter(Boolean)}
+        faint={yesterdayLine(fragments)}
+      />
     </section>
   )
 }
