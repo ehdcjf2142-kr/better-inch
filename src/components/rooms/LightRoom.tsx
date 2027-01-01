@@ -6,28 +6,10 @@ import { GoldFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
 import { QuietLine } from '../QuietLine'
 
-const FLECK_COLORS = ['#fff3cf', '#f6e3a8', '#e9c97a', '#d4a94f']
 const MIN_TAP_GAP_MS = 220
-const MAX_BURSTS = 4
+const POP_LETTERS = ['ㅌ', 'ㅗ', 'ㄱ']
 
-type Fleck = { dx: number; dy: number; rot: number; size: number; delay: number; dur: number; color: string }
-type Burst = { id: number; flecks: Fleck[] }
-
-function makeFlecks(): Fleck[] {
-  return Array.from({ length: 18 }, () => {
-    const angle = Math.random() * Math.PI * 2
-    const dist = 130 + Math.random() * 220
-    return {
-      dx: Math.cos(angle) * dist,
-      dy: Math.sin(angle) * dist,
-      rot: (Math.random() - 0.5) * 540,
-      size: 3 + Math.random() * 4,
-      delay: Math.random() * 140,
-      dur: 1200 + Math.random() * 700,
-      color: FLECK_COLORS[Math.floor(Math.random() * FLECK_COLORS.length)],
-    }
-  })
-}
+type Pop = { id: number; letter: string; x: number; delay: number }
 
 type Props = {
   fragments: Fragment[]
@@ -37,8 +19,7 @@ type Props = {
 }
 
 export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
-  const [bursts, setBursts] = useState<Burst[]>([])
-  const [toks, setToks] = useState<number[]>([])
+  const [pops, setPops] = useState<Pop[]>([])
   const medallionRef = useRef<HTMLButtonElement>(null)
   const medallionAnimRef = useRef<Animation | null>(null)
   const timersRef = useRef<Set<number>>(new Set())
@@ -69,17 +50,21 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
     playGoldenChime()
     onReserve()
 
-    const id = Date.now() + Math.random()
-    setBursts((b) => [...b.slice(-(MAX_BURSTS - 1)), { id, flecks: makeFlecks() }])
-    setToks((t) => [...t.slice(-3), id])
-    later(() => setBursts((b) => b.filter((x) => x.id !== id)), 2600)
-    later(() => setToks((t) => t.filter((x) => x !== id)), 2200)
+    const batch = Date.now()
+    const next = POP_LETTERS.map((letter, i) => ({
+      id: batch + i,
+      letter,
+      x: (i - 1) * 14 + (Math.random() * 6 - 3),
+      delay: i * 45,
+    }))
+    setPops((current) => [...current.slice(-6), ...next])
+    later(() => setPops((current) => current.filter((pop) => pop.id < batch || pop.id > batch + 2)), 1000)
 
     medallionAnimRef.current?.cancel()
     medallionAnimRef.current =
       medallionRef.current?.animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(0.95)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }],
-        { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        [{ transform: 'scale(1)' }, { transform: 'scale(0.98)' }, { transform: 'scale(1)' }],
+        { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
       ) ?? null
   }
 
@@ -88,42 +73,17 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
       <div className="relative mt-4 flex size-44 items-center justify-center short:size-36">
         <div aria-hidden className="medallion-halo absolute -inset-10 rounded-full" />
 
-        {bursts.map((burst) => (
-          <div key={burst.id} aria-hidden className="pointer-events-none absolute inset-0">
-            <span className="gold-wash absolute inset-0 rounded-full" />
-            {[0, 220, 440].map((delay) => (
-              <span
-                key={delay}
-                className="gold-ripple absolute inset-0 rounded-full border border-[#d9b25f]/70"
-                style={{ animationDelay: `${delay}ms` }}
-              />
-            ))}
-            {burst.flecks.map((f, i) => (
-              <span
-                key={i}
-                className="gold-fleck absolute top-1/2 left-1/2 rounded-[1px]"
-                style={
-                  {
-                    width: f.size,
-                    height: f.size * 0.6,
-                    background: f.color,
-                    '--dx': `${f.dx}px`,
-                    '--dy': `${f.dy}px`,
-                    '--rot': `${f.rot}deg`,
-                    animationDelay: `${f.delay}ms`,
-                    animationDuration: `${f.dur}ms`,
-                  } as CSSProperties
-                }
-              />
-            ))}
-          </div>
-        ))}
-
-        {toks.map((id) => (
-          <span key={id} aria-hidden className="tok-rise pointer-events-none absolute -top-8 font-serif text-xl text-(--room-accent)">
-            톡
-          </span>
-        ))}
+        <div aria-hidden className="pointer-events-none absolute -top-8 left-1/2 h-8 w-24 -translate-x-1/2">
+          {pops.map((pop) => (
+            <span
+              key={pop.id}
+              className="letter-pop absolute top-3 left-1/2 -ml-1.5 font-serif text-[13px] text-[#7a5c28]"
+              style={{ '--x': `${pop.x}px`, animationDelay: `${pop.delay}ms` } as CSSProperties}
+            >
+              {pop.letter}
+            </span>
+          ))}
+        </div>
 
         <button
           ref={medallionRef}
@@ -141,7 +101,7 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
       )}
 
       <div className="mt-8 w-full short:mt-5">
-        <FragmentShelf fragments={fragments} Icon={GoldFragmentIcon} warmth={toks.length} />
+        <FragmentShelf fragments={fragments} Icon={GoldFragmentIcon} />
       </div>
 
       {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (

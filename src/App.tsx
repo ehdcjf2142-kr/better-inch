@@ -22,8 +22,11 @@ export default function App() {
     setTraces((current) => withoutLegacyPhrases(current))
   }, [setTraces])
 
-  const addFragment = (id: RoomId) =>
-    setTraces((t) => ({ ...t, [id]: [...t[id], createFragment(latestLine(memos[memoKey(id)]))] }))
+  const addFragment = (id: RoomId, phrase?: string) =>
+    setTraces((t) => ({
+      ...t,
+      [id]: [...t[id], createFragment(phrase ?? latestLine(memos[memoKey(id)]))],
+    }))
 
   const writeLine = (id: RoomId, line: string) =>
     setMemos((current) => ({ ...current, [memoKey(id)]: line }))
@@ -73,12 +76,7 @@ export default function App() {
           />
         )}
         {activeRoom === 3 && (
-          <ReleaseRoom
-            fragments={traces[3]}
-            memo={memos.room3}
-            onRelease={() => addFragment(3)}
-            onWrite={(line) => writeLine(3, line)}
-          />
+          <ReleaseRoom fragments={traces[3]} onRelease={(line) => addFragment(3, line)} />
         )}
       </main>
     </div>

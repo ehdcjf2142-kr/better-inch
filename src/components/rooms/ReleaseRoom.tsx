@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { yesterdayLine } from '../../notes'
+import { liftLineAt } from '../../liftLines'
 import type { Fragment } from '../../traces'
-import { playSlideClear, playSoftTick, startSlideBreeze, type SlideBreeze } from '../../utils/soundEngine'
+import { playSlideClear, startSlideBreeze, type SlideBreeze } from '../../utils/soundEngine'
 import { CobaltFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
-import { QuietLine } from '../QuietLine'
 
 const SNAP_AT = 0.88
 const PAD = 8
@@ -31,17 +31,16 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 /
 
 type Props = {
   fragments: Fragment[]
-  memo: string
-  onRelease: () => void
-  onWrite: (line: string) => void
+  onRelease: (line: string) => void
 }
 
-export function ReleaseRoom({ fragments, memo, onRelease, onWrite }: Props) {
+export function ReleaseRoom({ fragments, onRelease }: Props) {
   const [view, setView] = useState({ pos: 0, tilt: 0 })
   const [held, setHeld] = useState(false)
   const [cleared, setCleared] = useState(false)
   const [round, setRound] = useState(0)
   const [ripples, setRipples] = useState<number[]>([])
+  const [line, setLine] = useState('')
   const trackRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLButtonElement>(null)
   const sim = useRef({ pos: 0, vel: 0, target: 0, last: 0, motion: { kind: 'rest' } as Motion })
@@ -96,13 +95,15 @@ export function ReleaseRoom({ fragments, memo, onRelease, onWrite }: Props) {
     setView({ pos: 1, tilt: 0 })
     stopBreeze()
     playSlideClear()
-    onRelease()
+    const nextLine = liftLineAt(fragments.length)
+    setLine(nextLine)
+    onRelease(nextLine)
     setCleared(true)
 
     const id = Date.now() + Math.random()
     setRipples((r) => [...r.slice(-(MAX_RIPPLES - 1)), id])
     later(() => setRipples((r) => r.filter((x) => x !== id)), 3600)
-    later(() => refill(true), 1400)
+    later(() => refill(), 2200)
   }
 
   const frame = (now: number) => {
@@ -215,8 +216,7 @@ export function ReleaseRoom({ fragments, memo, onRelease, onWrite }: Props) {
     if (!clearedRef.current && !grab.current && sim.current.motion.kind !== 'glide') glide(true)
   }
 
-  const refill = (silent = false) => {
-    if (!silent) playSoftTick()
+  const refill = () => {
     cancelAnimationFrame(rafRef.current)
     stopBreeze()
     grab.current = null
@@ -310,19 +310,19 @@ export function ReleaseRoom({ fragments, memo, onRelease, onWrite }: Props) {
         </div>
       </div>
 
-      {fragments.length === 0 && !cleared && (
+      {fragments.length === 0 && !cleared && !line && (
         <p className="mt-6 font-serif text-base text-(--room-muted)">밀기</p>
+      )}
+
+      {(line || yesterdayLine(fragments)) && (
+        <p className={`phrase-rise mt-6 max-w-sm font-serif text-[15px] leading-relaxed ${line ? 'text-(--room-ink)/85' : 'text-(--room-muted)/70'}`}>
+          {line || yesterdayLine(fragments)}
+        </p>
       )}
 
       <div className="mt-7 w-full short:mt-4">
         <FragmentShelf fragments={fragments} Icon={CobaltFragmentIcon} />
       </div>
-
-      {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (
-        <div className="mt-6">
-          <QuietLine memo={memo} yesterday={yesterdayLine(fragments)} onChange={onWrite} />
-        </div>
-      )}
     </section>
   )
 }
