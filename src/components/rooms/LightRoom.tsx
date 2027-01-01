@@ -81,13 +81,15 @@ export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
         </button>
       </div>
 
-      {fragments.length === 0 && (
-        <p className="mt-6 font-serif text-base text-(--room-muted)">톡</p>
-      )}
+      <div className="mt-6 flex min-h-[4.5rem] flex-col items-center">
+        {fragments.length === 0 && (
+          <p className="font-serif text-base text-(--room-muted)">톡</p>
+        )}
 
-      {todayFragments(fragments).every((fragment) => !fragment.phrase.trim()) && (
-        <p className="mt-3 font-serif text-[13px] text-(--room-muted)/55">5번 두드려보세요</p>
-      )}
+        {todayFragments(fragments).every((fragment) => !fragment.phrase.trim()) && (
+          <p className="mt-3 font-serif text-[13px] text-(--room-muted)/55">5번 두드려보세요</p>
+        )}
+      </div>
 
       <AdviceStack
         lines={todayFragments(fragments).map((fragment) => fragment.phrase.trim()).filter(Boolean)}
