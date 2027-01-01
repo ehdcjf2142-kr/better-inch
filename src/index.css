@@ -52,6 +52,11 @@
   color: var(--room-ink);
 }
 
+.room-warmed .ambient-glow {
+  opacity: 1;
+  filter: saturate(1.12);
+}
+
 .ambient-glow {
   background: radial-gradient(
     ellipse 50% 42% at 50% 46%,
@@ -109,6 +114,92 @@
     transform: scale(1) rotate(0);
     filter: blur(0);
   }
+}
+
+.word-drop {
+  animation: word-drop 1800ms cubic-bezier(0.4, 0.05, 0.7, 0.2) both;
+}
+
+@keyframes word-drop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+  32% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0.7;
+    transform: translate(calc(-50% + var(--dx)), calc(100vh - 50% + 2rem)) scale(1);
+  }
+}
+
+.tap-press {
+  animation: tap-press 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tap-press {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.92);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.advice-tank {
+  position: relative;
+  min-height: 11rem;
+}
+
+.advice-sink {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0;
+  animation-name: advice-sink;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes advice-sink {
+  0% {
+    opacity: 0.92;
+    transform: translateY(0);
+  }
+  55% {
+    opacity: 0.62;
+    transform: translateY(2.4rem);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6.4rem);
+  }
+}
+
+.stay-ring {
+  transition: none;
+}
+
+.weight-mark {
+  display: block;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.55), transparent 42%),
+    linear-gradient(160deg, #8ea0bf, #3d5278 70%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 10px 18px -12px rgb(28 36 51 / 0.55);
 }
 
 /* ── 1번 방: 금빛 인장 ── */
@@ -342,40 +433,39 @@
   }
 }
 
-.water-wash {
-  background: radial-gradient(
-    circle,
-    rgb(170 200 250 / 0.55),
-    rgb(74 116 192 / 0.18) 45%,
-    transparent 70%
-  );
-  animation: water-wash 1800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.lake-stone {
+  background: radial-gradient(circle at 35% 30%, #d5deee, #6d7f9c 70%);
+  animation: lake-stone 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes water-wash {
+@keyframes lake-stone {
+  0% {
+    opacity: 0.8;
+    transform: translate(-50%, -70%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 10%) scale(0.4);
+  }
+}
+
+.lake-ripple {
+  border: 1px solid rgb(110 140 180 / 0.28);
+  animation: lake-ripple 3200ms cubic-bezier(0.16, 0.7, 0.3, 1) both;
+}
+
+.lake-ripple-late {
+  animation-delay: 420ms;
+}
+
+@keyframes lake-ripple {
   from {
-    transform: scale(0.8);
-    opacity: 0.9;
+    opacity: 0.45;
+    transform: translate(-50%, -50%) scale(0.2);
   }
   to {
-    transform: scale(9);
     opacity: 0;
-  }
-}
-
-.water-ripple {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35);
-  animation: water-ripple 2800ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes water-ripple {
-  from {
-    transform: scale(0.6);
-    opacity: 0.75;
-  }
-  to {
-    transform: scale(14);
-    opacity: 0;
+    transform: translate(-50%, -50%) scale(5.5);
   }
 }
 
@@ -392,8 +482,14 @@
   .fog-drift,
   .water-shimmer,
   .fog-card-in,
-  .nudge-right {
+  .nudge-right,
+  .word-drop,
+  .tap-press {
     animation: none;
+    transition: none;
+  }
+  .advice-sink {
+    animation-name: advice-fade;
   }
   .card-dissolve {
     animation: none;
@@ -402,9 +498,19 @@
   .gold-wash,
   .gold-ripple,
   .gold-fleck,
-  .water-wash,
-  .water-ripple {
+  .word-drop,
+  .lake-stone,
+  .lake-ripple {
     display: none;
+  }
+}
+
+@keyframes advice-fade {
+  from {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
   }
 }
 

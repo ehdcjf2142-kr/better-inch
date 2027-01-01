@@ -1,236 +1,165 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import type { Room } from '../../rooms'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { stayLineAt } from '../../adviceLines'
+import { todayFragments, yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
-import { playHoldComplete } from '../../utils/soundEngine'
-import { DewFragmentIcon } from '../fragmentIcons'
-import { FragmentShelf } from '../FragmentShelf'
-import { RoomIntro } from '../RoomIntro'
-import { RoomNote } from '../RoomNote'
+import { playSoftTick, startStayWater } from '../../utils/soundEngine'
+import { speakQuietly } from '../../utils/speakLine'
+import { AdviceStack } from '../AdviceStack'
+import { QuietLine } from '../QuietLine'
 
-const HOLD_MS = 1500
+const STAY_MS = 5000
+const HOLD_MS = 2000
 const RING_R = 94
 const RING_LENGTH = 2 * Math.PI * RING_R
-const NUDGE_TEXT = '조급해하지 말고 1.5초만 지그시 마음을 실어보세요'
-
-type HoldSource = 'pointer' | 'keyboard'
 
 type Props = {
-  room: Room
   fragments: Fragment[]
   memo: string
-  onGrow: () => void
+  soundOn: boolean
+  onGrow: (phrase: string) => void
+  onWrite: (line: string) => void
 }
 
-export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
-  const [progress, setProgress] = useState(0)
-  const [holding, setHolding] = useState(false)
-  const [nudge, setNudge] = useState(false)
+export function GrowthRoom({ fragments, memo, soundOn, onGrow, onWrite }: Props) {
+  const [stay, setStay] = useState(0)
+  const onGrowRef = useRef(onGrow)
+  const fragmentsRef = useRef(fragments)
+  const progressRef = useRef(0)
+  const lastTickRef = useRef(performance.now())
   const holdingRef = useRef(false)
-  const holdSourceRef = useRef<HoldSource | null>(null)
-  const holdKeyRef = useRef<string | null>(null)
   const rafRef = useRef(0)
-  const resetTimerRef = useRef<number | undefined>(undefined)
-  const nudgeTimerRef = useRef<number | undefined>(undefined)
-  const orbRef = useRef<HTMLDivElement>(null)
-  const orbAnimRef = useRef<Animation | null>(null)
+  const [settled, setSettled] = useState(false)
+
+  onGrowRef.current = onGrow
+  fragmentsRef.current = fragments
+
+  const adviceCount = fragments.filter((fragment) => fragment.phrase.trim()).length
+  const cycle = adviceCount % 5
+  const bloom = settled ? 1 : Math.min((cycle + stay) / 5, 1)
+
+  const leaveTrace = (withSound: boolean) => {
+    if (withSound) playSoftTick()
+    const phrase = stayLineAt(fragmentsRef.current.filter((fragment) => fragment.phrase.trim()).length)
+    onGrowRef.current(phrase)
+    speakQuietly(phrase)
+    const nextCount = fragmentsRef.current.filter((fragment) => fragment.phrase.trim()).length + 1
+    if (nextCount % 5 === 0) {
+      setSettled(true)
+      window.setTimeout(() => setSettled(false), 900)
+    }
+    progressRef.current = 0
+    lastTickRef.current = performance.now()
+    holdingRef.current = false
+    setStay(0)
+  }
 
   useEffect(() => {
-    const cancelOnBlur = () => {
-      if (!holdingRef.current) return
-      holdingRef.current = false
-      holdSourceRef.current = null
-      holdKeyRef.current = null
-      cancelAnimationFrame(rafRef.current)
-      setHolding(false)
-      setProgress(0)
-    }
+    if (!soundOn) return
+    const water = startStayWater()
+    return () => water?.stop()
+  }, [soundOn])
 
-    window.addEventListener('blur', cancelOnBlur)
-    return () => {
-      window.removeEventListener('blur', cancelOnBlur)
-      holdingRef.current = false
-      holdSourceRef.current = null
-      holdKeyRef.current = null
-      cancelAnimationFrame(rafRef.current)
-      window.clearTimeout(resetTimerRef.current)
-      window.clearTimeout(nudgeTimerRef.current)
-      orbAnimRef.current?.cancel()
+  useEffect(() => {
+    const tick = (now: number) => {
+      const dt = Math.min(now - lastTickRef.current, 100)
+      lastTickRef.current = now
+      if (document.hidden) {
+        holdingRef.current = false
+        progressRef.current = 0
+        setStay(0)
+      } else {
+        const duration = holdingRef.current ? HOLD_MS : STAY_MS
+        progressRef.current = Math.min(progressRef.current + dt / duration, 1)
+        setStay(progressRef.current)
+        if (progressRef.current >= 1) leaveTrace(holdingRef.current)
+      }
+      rafRef.current = requestAnimationFrame(tick)
     }
+    rafRef.current = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafRef.current)
   }, [])
 
-  const complete = () => {
-    if (!holdingRef.current) return
-    holdingRef.current = false
-    holdSourceRef.current = null
-    holdKeyRef.current = null
-    cancelAnimationFrame(rafRef.current)
-    setHolding(false)
-    playHoldComplete()
-    onGrow()
-
-    orbAnimRef.current?.cancel()
-    orbAnimRef.current =
-      orbRef.current?.animate(
-        [{ transform: 'scale(1.1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }],
-        { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-      ) ?? null
-
-    window.clearTimeout(resetTimerRef.current)
-    resetTimerRef.current = window.setTimeout(() => setProgress(0), 500)
-  }
-
-  const startHold = (source: HoldSource, key?: string) => {
-    if (holdingRef.current) return
-    window.clearTimeout(resetTimerRef.current)
-    window.clearTimeout(nudgeTimerRef.current)
-    holdingRef.current = true
-    holdSourceRef.current = source
-    holdKeyRef.current = key ?? null
-    setHolding(true)
-    setNudge(false)
-    setProgress(0)
-
-    const start = performance.now()
-    const tick = (now: number) => {
-      if (!holdingRef.current) return
-      const p = Math.min((now - start) / HOLD_MS, 1)
-      setProgress(p)
-      if (p >= 1) complete()
-      else rafRef.current = requestAnimationFrame(tick)
-    }
-    cancelAnimationFrame(rafRef.current)
-    rafRef.current = requestAnimationFrame(tick)
-  }
-
-  const cancelHold = (showNudge: boolean) => {
-    if (!holdingRef.current) return
-    holdingRef.current = false
-    holdSourceRef.current = null
-    holdKeyRef.current = null
-    cancelAnimationFrame(rafRef.current)
-    setHolding(false)
-    setProgress(0)
-
-    if (showNudge) {
-      setNudge(true)
-      window.clearTimeout(nudgeTimerRef.current)
-      nudgeTimerRef.current = window.setTimeout(() => setNudge(false), 2600)
-    }
-  }
-
-  const beginPointer = (e: PointerEvent<HTMLButtonElement>) => {
+  const beginHold = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
-    startHold('pointer')
+    holdingRef.current = true
   }
 
-  const releasePointer = (showNudge: boolean) => {
-    if (holdSourceRef.current !== 'pointer') return
-    cancelHold(showNudge)
+  const endHold = () => {
+    holdingRef.current = false
   }
-
-  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key !== ' ' && e.key !== 'Enter') return
-    e.preventDefault()
-    if (e.repeat) return
-    startHold('keyboard', e.key)
-  }
-
-  const onKeyUp = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (holdSourceRef.current !== 'keyboard' || e.key !== holdKeyRef.current) return
-    e.preventDefault()
-    cancelHold(true)
-  }
-
-  const onBlur = () => {
-    if (holdSourceRef.current === 'keyboard') cancelHold(false)
-  }
-
-  const settle = holding ? 'none' : 'all 700ms cubic-bezier(0.22, 1, 0.36, 1)'
 
   return (
     <section className="fade-rise flex w-full max-w-xl flex-col items-center text-center">
-      <RoomIntro room={room} />
-
-      <div className="relative mt-9 size-48 short:mt-5 short:size-40">
-        <div
-          aria-hidden
-          className="growth-halo absolute -inset-8 rounded-full"
-          style={{ opacity: 0.55 + progress * 0.45, transition: settle }}
-        />
+      <div className="relative mt-4 size-48 short:size-40">
+        <div aria-hidden className="growth-halo absolute -inset-8 rounded-full" style={{ opacity: 0.45 + stay * 0.55 }} />
 
         <button
           type="button"
-          aria-label="씨앗을 1.5초 동안 꾹 누르기 (마우스, 터치, 또는 스페이스바·엔터 키)"
-          onPointerDown={beginPointer}
-          onPointerUp={() => releasePointer(true)}
-          onPointerLeave={() => releasePointer(true)}
-          onPointerCancel={() => releasePointer(false)}
-          onKeyDown={onKeyDown}
-          onKeyUp={onKeyUp}
-          onBlur={onBlur}
+          aria-label="머묾"
+          onPointerDown={beginHold}
+          onPointerUp={endHold}
+          onPointerLeave={endHold}
+          onPointerCancel={endHold}
           onContextMenu={(e) => e.preventDefault()}
           className="relative size-full touch-none rounded-full select-none [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:ring-(--room-accent)/40 focus-visible:outline-none"
         >
           <svg viewBox="0 0 200 200" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-            <circle cx="100" cy="100" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1" className="text-(--room-accent)/15" />
+            <circle cx="100" cy="100" r={RING_R} fill="none" stroke="currentColor" strokeWidth="2" className="text-(--room-accent)/20" />
             <circle
               cx="100"
               cy="100"
               r={RING_R}
               fill="none"
               stroke="currentColor"
-              strokeWidth="2"
+              strokeWidth="5"
               strokeLinecap="round"
               strokeDasharray={RING_LENGTH}
-              strokeDashoffset={RING_LENGTH * (1 - progress)}
-              className="text-(--room-accent)"
-              style={{ transition: settle, opacity: progress > 0 ? 1 : 0 }}
+              strokeDashoffset={RING_LENGTH * (1 - stay)}
+              className="stay-ring text-(--room-accent)"
+              style={{ opacity: stay > 0 ? 1 : 0 }}
             />
           </svg>
 
-          <div ref={orbRef} className="absolute inset-3">
+          <div className="absolute inset-3">
             <div
               className="size-full rounded-full bg-radial-[at_35%_30%] from-white/90 via-(--room-soft)/70 to-(--room-soft)/20 shadow-[inset_0_0_0_1px_rgb(63_122_94/0.12),0_20px_40px_-24px_rgb(63_122_94/0.5)]"
-              style={{ transform: `scale(${1 + progress * 0.1})`, transition: settle }}
+              style={{ transform: `scale(${0.46 + bloom * 0.54})`, transition: settled ? 'transform 800ms ease' : 'none' }}
             >
-              <Bloom count={fragments.length} />
+              <Bloom count={Math.max(1, Math.round(bloom * 8))} />
             </div>
           </div>
         </button>
       </div>
 
-      <div className="mt-8 flex min-h-14 max-w-md flex-col items-center justify-center gap-2 short:mt-5">
-        {nudge ? (
-          <p className="phrase-rise text-sm text-(--room-accent)">{NUDGE_TEXT}</p>
-        ) : (
-          <>
-            <RoomNote room={room} memo={memo} fragments={fragments} />
-            {fragments.length === 0 && (
-              <p className="text-sm text-(--room-muted)">씨앗에 손을 대고 1.5초 동안 지그시 눌러 보세요.</p>
-            )}
-          </>
-        )}
-      </div>
+      {fragments.length === 0 && <p className="mt-6 font-serif text-base text-(--room-muted)">머묾</p>}
 
-      <div className="mt-6 w-full short:mt-4">
-        <FragmentShelf
-          title="차곡차곡 쌓인 여백의 조각"
-          emptyText="아직 쌓인 조각이 없습니다"
-          fragments={fragments}
-          Icon={DewFragmentIcon}
-        />
-      </div>
+      {adviceCount === 0 && (
+        <>
+          <p className="mt-3 font-serif text-[13px] text-(--room-muted)/55">5초간의 휴식</p>
+          <p className="mt-1 font-serif text-[13px] text-(--room-muted)/45">누르고 있으면 더 빨리 찹니다</p>
+        </>
+      )}
+
+      <AdviceStack
+        lines={todayFragments(fragments).map((fragment) => fragment.phrase.trim()).filter(Boolean)}
+        faint={yesterdayLine(fragments)}
+      />
+
+      {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (
+        <div className="mt-6">
+          <QuietLine memo={memo} yesterday={yesterdayLine(fragments)} onChange={onWrite} />
+        </div>
+      )}
     </section>
   )
 }
 
 const GOLDEN_ANGLE = 137.508
 
-/** 체험이 쌓일수록 잎과 광채 결이 늘어나는 에메랄드 꽃. 0회일 때는 빛방울 씨앗. */
 function Bloom({ count }: { count: number }) {
-  const leafCount = Math.min(count + 2, 16)
-  const rayCount = Math.min(8 + count * 2, 40)
-  const gemR = Math.min(22 + count, 32)
+  const leafCount = Math.min(count + 2, 28)
+  const rayCount = Math.min(8 + count, 36)
+  const gemR = Math.min(22 + Math.min(count, 12), 32)
 
   const hex = (r: number, i: number) => {
     const a = (Math.PI / 3) * i - Math.PI / 2

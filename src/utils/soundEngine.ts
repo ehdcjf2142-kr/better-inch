@@ -8,6 +8,7 @@ let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let enabled = readEnabled()
 const activeBreezes = new Set<SlideBreeze>()
+const activeWaters = new Set<StayWater>()
 
 function readEnabled(): boolean {
   try {
@@ -25,6 +26,7 @@ export function setSoundEnabled(on: boolean): void {
   enabled = on
   if (!on) {
     activeBreezes.forEach((b) => b.stop())
+    activeWaters.forEach((water) => water.stop())
   }
   try {
     localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off')
@@ -275,6 +277,69 @@ export function startSlideBreeze(): SlideBreeze | null {
   }
   activeBreezes.add(breeze)
   return breeze
+}
+
+export type StayWater = {
+  stop: () => void
+}
+
+/** 머묾: 시간이 흐르는 듯한 낮은 물소리. 소리 버튼이 꺼지면 멈춘다. */
+export function startStayWater(): StayWater | null {
+  if (!enabled) return null
+  const c = getContext()
+  if (!c || !master) return null
+
+  const src = c.createBufferSource()
+  src.buffer = getNoise(c)
+  src.loop = true
+
+  const band = c.createBiquadFilter()
+  band.type = 'bandpass'
+  band.frequency.value = 520
+  band.Q.value = 0.7
+
+  const lowpass = c.createBiquadFilter()
+  lowpass.type = 'lowpass'
+  lowpass.frequency.value = 900
+
+  const gain = c.createGain()
+  gain.gain.value = 0
+
+  const lfo = c.createOscillator()
+  lfo.type = 'sine'
+  lfo.frequency.value = 0.07
+  const lfoGain = c.createGain()
+  lfoGain.gain.value = 0.006
+
+  src.connect(band)
+  band.connect(lowpass)
+  lowpass.connect(gain)
+  gain.connect(master)
+  lfo.connect(lfoGain)
+  lfoGain.connect(gain.gain)
+  src.start()
+  lfo.start()
+  gain.gain.setTargetAtTime(0.014, c.currentTime, 0.8)
+
+  let stopped = false
+  const water: StayWater = {
+    stop() {
+      if (stopped) return
+      stopped = true
+      activeWaters.delete(water)
+      const t = c.currentTime
+      gain.gain.cancelScheduledValues(t)
+      gain.gain.setTargetAtTime(0, t, 0.2)
+      try {
+        src.stop(t + 0.8)
+        lfo.stop(t + 0.8)
+      } catch {
+        // 이미 정지된 경우 무시
+      }
+    },
+  }
+  activeWaters.add(water)
+  return water
 }
 
 /** 책갈피 전환·버튼용 극도로 절제된 부드러운 터치음 */

@@ -1,46 +1,27 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { Room } from '../../rooms'
+import { createPortal } from 'react-dom'
+import { tapLineAt } from '../../adviceLines'
+import { todayFragments, yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playGoldenChime } from '../../utils/soundEngine'
-import { GoldFragmentIcon } from '../fragmentIcons'
-import { FragmentShelf } from '../FragmentShelf'
-import { RoomIntro } from '../RoomIntro'
-import { RoomNote } from '../RoomNote'
+import { speakQuietly } from '../../utils/speakLine'
+import { AdviceStack } from '../AdviceStack'
+import { QuietLine } from '../QuietLine'
 
-const FLECK_COLORS = ['#fff3cf', '#f6e3a8', '#e9c97a', '#d4a94f']
 const MIN_TAP_GAP_MS = 220
-const MAX_BURSTS = 4
 
-type Fleck = { dx: number; dy: number; rot: number; size: number; delay: number; dur: number; color: string }
-type Burst = { id: number; flecks: Fleck[] }
-
-function makeFlecks(): Fleck[] {
-  return Array.from({ length: 18 }, () => {
-    const angle = Math.random() * Math.PI * 2
-    const dist = 130 + Math.random() * 220
-    return {
-      dx: Math.cos(angle) * dist,
-      dy: Math.sin(angle) * dist,
-      rot: (Math.random() - 0.5) * 540,
-      size: 3 + Math.random() * 4,
-      delay: Math.random() * 140,
-      dur: 1200 + Math.random() * 700,
-      color: FLECK_COLORS[Math.floor(Math.random() * FLECK_COLORS.length)],
-    }
-  })
-}
+type Pop = { id: number; x: number; y: number; dx: number }
 
 type Props = {
-  room: Room
   fragments: Fragment[]
   memo: string
-  onReserve: () => void
+  onReserve: (phrase?: string) => void
+  onWrite: (line: string) => void
 }
 
-export function LightRoom({ room, fragments, memo, onReserve }: Props) {
-  const [bursts, setBursts] = useState<Burst[]>([])
+export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
+  const [pops, setPops] = useState<Pop[]>([])
   const medallionRef = useRef<HTMLButtonElement>(null)
-  const medallionAnimRef = useRef<Animation | null>(null)
   const timersRef = useRef<Set<number>>(new Set())
   const lastTapAtRef = useRef(0)
 
@@ -49,9 +30,16 @@ export function LightRoom({ room, fragments, memo, onReserve }: Props) {
     return () => {
       timers.forEach((id) => window.clearTimeout(id))
       timers.clear()
-      medallionAnimRef.current?.cancel()
     }
   }, [])
+
+  const later = (fn: () => void, ms: number) => {
+    const timer = window.setTimeout(() => {
+      timersRef.current.delete(timer)
+      fn()
+    }, ms)
+    timersRef.current.add(timer)
+  }
 
   const reserve = () => {
     const now = performance.now()
@@ -59,88 +47,74 @@ export function LightRoom({ room, fragments, memo, onReserve }: Props) {
     lastTapAtRef.current = now
 
     playGoldenChime()
-    onReserve()
+    const nextCount = fragments.length + 1
+    const phrase = nextCount % 5 === 0 ? tapLineAt(nextCount / 5 - 1) : undefined
+    onReserve(phrase)
+    if (phrase) speakQuietly(phrase)
 
-    const id = Date.now() + Math.random()
-    setBursts((b) => [...b.slice(-(MAX_BURSTS - 1)), { id, flecks: makeFlecks() }])
-    const timer = window.setTimeout(() => {
-      timersRef.current.delete(timer)
-      setBursts((b) => b.filter((x) => x.id !== id))
-    }, 2600)
-    timersRef.current.add(timer)
+    const id = Date.now()
+    const box = medallionRef.current?.getBoundingClientRect()
+    const x = box ? box.left + box.width / 2 : window.innerWidth / 2
+    const y = box ? box.top + box.height / 2 : window.innerHeight / 2
+    const dx = (Math.random() > 0.5 ? 1 : -1) * (28 + Math.random() * 36)
+    setPops((current) => [...current.slice(-3), { id, x, y, dx }])
+    later(() => setPops((current) => current.filter((pop) => pop.id !== id)), 1400)
 
-    medallionAnimRef.current?.cancel()
-    medallionAnimRef.current =
-      medallionRef.current?.animate(
-        [{ transform: 'scale(1)' }, { transform: 'scale(0.95)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }],
-        { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-      ) ?? null
+    medallionRef.current?.classList.remove('tap-press')
+    void medallionRef.current?.offsetWidth
+    medallionRef.current?.classList.add('tap-press')
   }
 
   return (
     <section className="fade-rise flex w-full max-w-xl flex-col items-center text-center">
-      <RoomIntro room={room} />
-
-      <div className="relative mt-10 flex size-44 items-center justify-center short:mt-6 short:size-36">
+      <div className="relative mt-4 flex size-44 items-center justify-center short:size-36">
         <div aria-hidden className="medallion-halo absolute -inset-10 rounded-full" />
-
-        {bursts.map((burst) => (
-          <div key={burst.id} aria-hidden className="pointer-events-none absolute inset-0">
-            <span className="gold-wash absolute inset-0 rounded-full" />
-            {[0, 220, 440].map((delay) => (
-              <span
-                key={delay}
-                className="gold-ripple absolute inset-0 rounded-full border border-[#d9b25f]/70"
-                style={{ animationDelay: `${delay}ms` }}
-              />
-            ))}
-            {burst.flecks.map((f, i) => (
-              <span
-                key={i}
-                className="gold-fleck absolute top-1/2 left-1/2 rounded-[1px]"
-                style={
-                  {
-                    width: f.size,
-                    height: f.size * 0.6,
-                    background: f.color,
-                    '--dx': `${f.dx}px`,
-                    '--dy': `${f.dy}px`,
-                    '--rot': `${f.rot}deg`,
-                    animationDelay: `${f.delay}ms`,
-                    animationDuration: `${f.dur}ms`,
-                  } as CSSProperties
-                }
-              />
-            ))}
-          </div>
-        ))}
 
         <button
           ref={medallionRef}
           type="button"
           onClick={reserve}
-          aria-label="빛의 인장 톡 누르기"
+          aria-label="톡"
           className="relative size-full rounded-full shadow-[0_18px_40px_-16px_rgb(168_130_58/0.55)] transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-18px_rgb(168_130_58/0.6)] focus-visible:ring-2 focus-visible:ring-[#d9b25f]/60 focus-visible:ring-offset-4 focus-visible:ring-offset-transparent focus-visible:outline-none"
         >
           <Medallion />
         </button>
       </div>
 
-      <div className="mt-8 flex min-h-14 max-w-md flex-col items-center justify-center gap-2 short:mt-5">
-        <RoomNote room={room} memo={memo} fragments={fragments} />
+      <div className="mt-6 flex min-h-[4.5rem] flex-col items-center">
         {fragments.length === 0 && (
-          <p className="text-sm text-(--room-muted)">금빛 인장을 한 번, 가볍게 톡 눌러 보세요.</p>
+          <p className="font-serif text-base text-(--room-muted)">톡</p>
+        )}
+
+        {todayFragments(fragments).every((fragment) => !fragment.phrase.trim()) && (
+          <p className="mt-3 font-serif text-[13px] text-(--room-muted)/55">5번 두드려보세요</p>
         )}
       </div>
 
-      <div className="mt-6 w-full short:mt-4">
-        <FragmentShelf
-          title="내가 모은 빛의 조각"
-          emptyText="아직 모인 조각이 없습니다"
-          fragments={fragments}
-          Icon={GoldFragmentIcon}
-        />
-      </div>
+      <AdviceStack
+        lines={todayFragments(fragments).map((fragment) => fragment.phrase.trim()).filter(Boolean)}
+        faint={yesterdayLine(fragments)}
+      />
+
+      {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (
+        <div className="mt-6">
+          <QuietLine memo={memo} yesterday={yesterdayLine(fragments)} onChange={onWrite} />
+        </div>
+      )}
+
+      {createPortal(
+        pops.map((pop) => (
+          <span
+            key={pop.id}
+            aria-hidden
+            className="word-drop pointer-events-none fixed z-[80] font-serif text-[22px] text-[#5c4318]"
+            style={{ left: pop.x, top: pop.y, '--dx': `${pop.dx}px` } as CSSProperties}
+          >
+            톡
+          </span>
+        )),
+        document.body,
+      )}
     </section>
   )
 }
