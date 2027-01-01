@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { Room } from '../../rooms'
+import { yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playGoldenChime } from '../../utils/soundEngine'
 import { GoldFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
-import { RoomIntro } from '../RoomIntro'
-import { RoomNote } from '../RoomNote'
+import { QuietLine } from '../QuietLine'
 
 const FLECK_COLORS = ['#fff3cf', '#f6e3a8', '#e9c97a', '#d4a94f']
 const MIN_TAP_GAP_MS = 220
@@ -31,14 +30,15 @@ function makeFlecks(): Fleck[] {
 }
 
 type Props = {
-  room: Room
   fragments: Fragment[]
   memo: string
   onReserve: () => void
+  onWrite: (line: string) => void
 }
 
-export function LightRoom({ room, fragments, memo, onReserve }: Props) {
+export function LightRoom({ fragments, memo, onReserve, onWrite }: Props) {
   const [bursts, setBursts] = useState<Burst[]>([])
+  const [toks, setToks] = useState<number[]>([])
   const medallionRef = useRef<HTMLButtonElement>(null)
   const medallionAnimRef = useRef<Animation | null>(null)
   const timersRef = useRef<Set<number>>(new Set())
@@ -53,6 +53,14 @@ export function LightRoom({ room, fragments, memo, onReserve }: Props) {
     }
   }, [])
 
+  const later = (fn: () => void, ms: number) => {
+    const timer = window.setTimeout(() => {
+      timersRef.current.delete(timer)
+      fn()
+    }, ms)
+    timersRef.current.add(timer)
+  }
+
   const reserve = () => {
     const now = performance.now()
     if (now - lastTapAtRef.current < MIN_TAP_GAP_MS) return
@@ -63,11 +71,9 @@ export function LightRoom({ room, fragments, memo, onReserve }: Props) {
 
     const id = Date.now() + Math.random()
     setBursts((b) => [...b.slice(-(MAX_BURSTS - 1)), { id, flecks: makeFlecks() }])
-    const timer = window.setTimeout(() => {
-      timersRef.current.delete(timer)
-      setBursts((b) => b.filter((x) => x.id !== id))
-    }, 2600)
-    timersRef.current.add(timer)
+    setToks((t) => [...t.slice(-3), id])
+    later(() => setBursts((b) => b.filter((x) => x.id !== id)), 2600)
+    later(() => setToks((t) => t.filter((x) => x !== id)), 2200)
 
     medallionAnimRef.current?.cancel()
     medallionAnimRef.current =
@@ -79,9 +85,7 @@ export function LightRoom({ room, fragments, memo, onReserve }: Props) {
 
   return (
     <section className="fade-rise flex w-full max-w-xl flex-col items-center text-center">
-      <RoomIntro room={room} />
-
-      <div className="relative mt-10 flex size-44 items-center justify-center short:mt-6 short:size-36">
+      <div className="relative mt-4 flex size-44 items-center justify-center short:size-36">
         <div aria-hidden className="medallion-halo absolute -inset-10 rounded-full" />
 
         {bursts.map((burst) => (
@@ -115,32 +119,36 @@ export function LightRoom({ room, fragments, memo, onReserve }: Props) {
           </div>
         ))}
 
+        {toks.map((id) => (
+          <span key={id} aria-hidden className="tok-rise pointer-events-none absolute -top-8 font-serif text-xl text-(--room-accent)">
+            톡
+          </span>
+        ))}
+
         <button
           ref={medallionRef}
           type="button"
           onClick={reserve}
-          aria-label="빛의 인장 톡 누르기"
+          aria-label="톡"
           className="relative size-full rounded-full shadow-[0_18px_40px_-16px_rgb(168_130_58/0.55)] transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-[0_24px_48px_-18px_rgb(168_130_58/0.6)] focus-visible:ring-2 focus-visible:ring-[#d9b25f]/60 focus-visible:ring-offset-4 focus-visible:ring-offset-transparent focus-visible:outline-none"
         >
           <Medallion />
         </button>
       </div>
 
-      <div className="mt-8 flex min-h-14 max-w-md flex-col items-center justify-center gap-2 short:mt-5">
-        <RoomNote room={room} memo={memo} fragments={fragments} />
-        {fragments.length === 0 && (
-          <p className="text-sm text-(--room-muted)">금빛 인장을 한 번, 가볍게 톡 눌러 보세요.</p>
-        )}
+      {fragments.length === 0 && (
+        <p className="mt-6 font-serif text-base text-(--room-muted)">톡</p>
+      )}
+
+      <div className="mt-8 w-full short:mt-5">
+        <FragmentShelf fragments={fragments} Icon={GoldFragmentIcon} warmth={toks.length} />
       </div>
 
-      <div className="mt-6 w-full short:mt-4">
-        <FragmentShelf
-          title="내가 모은 빛의 조각"
-          emptyText="아직 모인 조각이 없습니다"
-          fragments={fragments}
-          Icon={GoldFragmentIcon}
-        />
-      </div>
+      {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (
+        <div className="mt-6">
+          <QuietLine memo={memo} yesterday={yesterdayLine(fragments)} onChange={onWrite} />
+        </div>
+      )}
     </section>
   )
 }

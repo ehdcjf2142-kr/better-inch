@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
-import { ChevronsRight } from 'lucide-react'
-import type { Room } from '../../rooms'
+import { yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playSlideClear, playSoftTick, startSlideBreeze, type SlideBreeze } from '../../utils/soundEngine'
 import { CobaltFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
-import { RoomIntro } from '../RoomIntro'
-import { RoomNote } from '../RoomNote'
+import { QuietLine } from '../QuietLine'
 
-const SNAP_AT = 0.85
+const SNAP_AT = 0.88
 const PAD = 8
 /** 카드가 손끝을 따라붙는 속도(1/s). 낮을수록 묵직하게 끌려온다. */
-const FOLLOW = 14
-const SPRING_K = 170
-const SPRING_C = 2 * 0.75 * Math.sqrt(SPRING_K)
+const FOLLOW = 6.2
+const SPRING_K = 92
+const SPRING_C = 2 * 0.86 * Math.sqrt(SPRING_K)
 const TAP_SLOP = 6
 const TAP_MS = 300
 const DOUBLE_TAP_MS = 380
@@ -32,13 +30,13 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
 
 type Props = {
-  room: Room
   fragments: Fragment[]
   memo: string
   onRelease: () => void
+  onWrite: (line: string) => void
 }
 
-export function ReleaseRoom({ room, fragments, memo, onRelease }: Props) {
+export function ReleaseRoom({ fragments, memo, onRelease, onWrite }: Props) {
   const [view, setView] = useState({ pos: 0, tilt: 0 })
   const [held, setHeld] = useState(false)
   const [cleared, setCleared] = useState(false)
@@ -104,6 +102,7 @@ export function ReleaseRoom({ room, fragments, memo, onRelease }: Props) {
     const id = Date.now() + Math.random()
     setRipples((r) => [...r.slice(-(MAX_RIPPLES - 1)), id])
     later(() => setRipples((r) => r.filter((x) => x !== id)), 3600)
+    later(() => refill(true), 1400)
   }
 
   const frame = (now: number) => {
@@ -216,8 +215,8 @@ export function ReleaseRoom({ room, fragments, memo, onRelease }: Props) {
     if (!clearedRef.current && !grab.current && sim.current.motion.kind !== 'glide') glide(true)
   }
 
-  const refill = () => {
-    playSoftTick()
+  const refill = (silent = false) => {
+    if (!silent) playSoftTick()
     cancelAnimationFrame(rafRef.current)
     stopBreeze()
     grab.current = null
@@ -235,9 +234,7 @@ export function ReleaseRoom({ room, fragments, memo, onRelease }: Props) {
 
   return (
     <section className="fade-rise flex w-full max-w-xl flex-col items-center text-center">
-      <RoomIntro room={room} />
-
-      <div className="relative mt-10 w-full max-w-md short:mt-6">
+      <div className="relative mt-8 w-full max-w-md short:mt-4">
         {ripples.map((id) => (
           <div key={id} aria-hidden className="pointer-events-none absolute inset-0">
             <span className="water-wash absolute top-1/2 left-1/2 -mt-20 -ml-20 size-40 rounded-full" />
@@ -284,18 +281,12 @@ export function ReleaseRoom({ room, fragments, memo, onRelease }: Props) {
             <div className="fog-drift absolute -inset-1/4" />
           </div>
 
-          {cleared && (
-            <div className="phrase-rise absolute inset-0 flex items-center justify-center px-6 text-center [animation-delay:350ms] [text-shadow:0_1px_14px_rgb(20_40_90/0.55)] sm:px-10">
-              <RoomNote room={room} memo={memo} fragments={fragments} tone="water" />
-            </div>
-          )}
-
           <button
             key={round}
             ref={cardRef}
             type="button"
             tabIndex={cleared ? -1 : 0}
-            aria-label="오늘의 무게 카드. 오른쪽 끝까지 밀거나 두 번 눌러 비우기"
+            aria-label="밀기"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={(e) => endGrab(e, false)}
@@ -312,45 +303,26 @@ export function ReleaseRoom({ room, fragments, memo, onRelease }: Props) {
               scale: held ? '1.02' : '1',
             }}
           >
-            <span className="flex h-full items-center gap-2 px-4">
-              <span className="flex-1 text-left">
-                <span className="block text-[10px] tracking-[0.2em] text-(--room-muted)">오늘의 무게</span>
-                <span className="mt-1.5 block font-serif text-[13px] leading-snug text-(--room-ink)/80">
-                  오늘 마음에 남아 있는 무거운 공기
-                </span>
-              </span>
-              <ChevronsRight size={16} strokeWidth={1.25} className="nudge-right shrink-0 text-(--room-muted)" />
+            <span className="flex h-full items-center justify-center px-4">
+              <span className="weight-mark" aria-hidden />
             </span>
           </button>
         </div>
       </div>
 
-      <div className="mt-8 flex min-h-14 flex-col items-center justify-start gap-1.5 short:mt-5">
-        {cleared ? (
-          <button
-            type="button"
-            onClick={refill}
-            className="fade-rise rounded-full border border-(--room-ink)/10 bg-white/50 px-5 py-2 text-xs text-(--room-ink)/80 backdrop-blur-sm transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [animation-delay:900ms] hover:bg-white/80 hover:text-(--room-ink)"
-          >
-            새로운 무게 하나 더 비우기
-          </button>
-        ) : (
-          <>
-            <RoomNote room={room} memo={memo} fragments={fragments} />
-            <p className="text-sm text-(--room-muted)">안개 카드를 잡고 오른쪽 끝까지 스윽 밀어 보세요.</p>
-            <p className="text-[11px] text-(--room-muted)/70">밀기가 어려울 때는 카드를 두 번 빠르게 눌러도 비워집니다</p>
-          </>
-        )}
+      {fragments.length === 0 && !cleared && (
+        <p className="mt-6 font-serif text-base text-(--room-muted)">밀기</p>
+      )}
+
+      <div className="mt-7 w-full short:mt-4">
+        <FragmentShelf fragments={fragments} Icon={CobaltFragmentIcon} />
       </div>
 
-      <div className="mt-6 w-full short:mt-4">
-        <FragmentShelf
-          title="맑게 비워 낸 물결의 조각"
-          emptyText="아직 비워 낸 조각이 없습니다"
-          fragments={fragments}
-          Icon={CobaltFragmentIcon}
-        />
-      </div>
+      {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (
+        <div className="mt-6">
+          <QuietLine memo={memo} yesterday={yesterdayLine(fragments)} onChange={onWrite} />
+        </div>
+      )}
     </section>
   )
 }

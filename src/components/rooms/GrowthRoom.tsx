@@ -1,30 +1,28 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import type { Room } from '../../rooms'
+import { todayFragments, yesterdayLine } from '../../notes'
 import type { Fragment } from '../../traces'
 import { playHoldComplete } from '../../utils/soundEngine'
 import { DewFragmentIcon } from '../fragmentIcons'
 import { FragmentShelf } from '../FragmentShelf'
-import { RoomIntro } from '../RoomIntro'
-import { RoomNote } from '../RoomNote'
+import { QuietLine } from '../QuietLine'
 
 const HOLD_MS = 1500
 const RING_R = 94
 const RING_LENGTH = 2 * Math.PI * RING_R
-const NUDGE_TEXT = '조급해하지 말고 1.5초만 지그시 마음을 실어보세요'
 
 type HoldSource = 'pointer' | 'keyboard'
 
 type Props = {
-  room: Room
   fragments: Fragment[]
   memo: string
   onGrow: () => void
+  onWrite: (line: string) => void
 }
 
-export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
+export function GrowthRoom({ fragments, memo, onGrow, onWrite }: Props) {
   const [progress, setProgress] = useState(0)
   const [holding, setHolding] = useState(false)
-  const [nudge, setNudge] = useState(false)
+  const [settling, setSettling] = useState(false)
   const holdingRef = useRef(false)
   const holdSourceRef = useRef<HoldSource | null>(null)
   const holdKeyRef = useRef<string | null>(null)
@@ -87,7 +85,7 @@ export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
     holdSourceRef.current = source
     holdKeyRef.current = key ?? null
     setHolding(true)
-    setNudge(false)
+    setSettling(false)
     setProgress(0)
 
     const start = performance.now()
@@ -102,7 +100,7 @@ export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
     rafRef.current = requestAnimationFrame(tick)
   }
 
-  const cancelHold = (showNudge: boolean) => {
+  const cancelHold = (showSettle: boolean) => {
     if (!holdingRef.current) return
     holdingRef.current = false
     holdSourceRef.current = null
@@ -111,10 +109,10 @@ export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
     setHolding(false)
     setProgress(0)
 
-    if (showNudge) {
-      setNudge(true)
+    if (showSettle) {
+      setSettling(true)
       window.clearTimeout(nudgeTimerRef.current)
-      nudgeTimerRef.current = window.setTimeout(() => setNudge(false), 2600)
+      nudgeTimerRef.current = window.setTimeout(() => setSettling(false), 700)
     }
   }
 
@@ -146,12 +144,14 @@ export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
   }
 
   const settle = holding ? 'none' : 'all 700ms cubic-bezier(0.22, 1, 0.36, 1)'
+  const todayCount = todayFragments(fragments).length
+  const earlierCount = fragments.length - todayCount
+  const stackToday = Math.min(todayCount, 8)
+  const stackEarlier = Math.min(earlierCount, 6)
 
   return (
     <section className="fade-rise flex w-full max-w-xl flex-col items-center text-center">
-      <RoomIntro room={room} />
-
-      <div className="relative mt-9 size-48 short:mt-5 short:size-40">
+      <div className="relative mt-4 size-48 short:size-40">
         <div
           aria-hidden
           className="growth-halo absolute -inset-8 rounded-full"
@@ -160,7 +160,7 @@ export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
 
         <button
           type="button"
-          aria-label="씨앗을 1.5초 동안 꾹 누르기 (마우스, 터치, 또는 스페이스바·엔터 키)"
+          aria-label="머묾"
           onPointerDown={beginPointer}
           onPointerUp={() => releasePointer(true)}
           onPointerLeave={() => releasePointer(true)}
@@ -199,27 +199,42 @@ export function GrowthRoom({ room, fragments, memo, onGrow }: Props) {
         </button>
       </div>
 
-      <div className="mt-8 flex min-h-14 max-w-md flex-col items-center justify-center gap-2 short:mt-5">
-        {nudge ? (
-          <p className="phrase-rise text-sm text-(--room-accent)">{NUDGE_TEXT}</p>
-        ) : (
-          <>
-            <RoomNote room={room} memo={memo} fragments={fragments} />
-            {fragments.length === 0 && (
-              <p className="text-sm text-(--room-muted)">씨앗에 손을 대고 1.5초 동안 지그시 눌러 보세요.</p>
-            )}
-          </>
+      <div className="mt-7 flex items-end justify-center gap-1.5" aria-hidden>
+        {Array.from({ length: stackEarlier }, (_, i) => (
+          <span
+            key={`earlier-${i}`}
+            className="inch-layer inch-layer-earlier"
+            style={{ height: `${16 + i * 5}px` }}
+          />
+        ))}
+        {Array.from({ length: stackToday }, (_, i) => (
+          <span
+            key={`today-${i}`}
+            className="inch-layer"
+            style={{ height: `${20 + i * 6}px` }}
+          />
+        ))}
+        {(holding || settling) && (
+          <span
+            className={`inch-layer inch-layer-rising ${settling ? 'inch-layer-settle' : ''}`}
+            style={{ height: `${Math.max(10, progress * 52)}px`, opacity: settling ? 0.25 : 0.45 + progress * 0.55 }}
+          />
         )}
       </div>
 
-      <div className="mt-6 w-full short:mt-4">
-        <FragmentShelf
-          title="차곡차곡 쌓인 여백의 조각"
-          emptyText="아직 쌓인 조각이 없습니다"
-          fragments={fragments}
-          Icon={DewFragmentIcon}
-        />
+      {fragments.length === 0 && !holding && (
+        <p className="mt-5 font-serif text-base text-(--room-muted)">머묾</p>
+      )}
+
+      <div className="mt-7 w-full short:mt-4">
+        <FragmentShelf fragments={fragments} Icon={DewFragmentIcon} />
       </div>
+
+      {(fragments.length > 0 || memo.trim() || yesterdayLine(fragments)) && (
+        <div className="mt-6">
+          <QuietLine memo={memo} yesterday={yesterdayLine(fragments)} onChange={onWrite} />
+        </div>
+      )}
     </section>
   )
 }
