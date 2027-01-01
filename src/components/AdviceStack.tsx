@@ -26,13 +26,11 @@ export function AdviceStack({ lines, faint }: Props) {
     setRows((current) => [{ id: `${Date.now()}-${text}`, text }, ...current].slice(0, KEEP))
   }, [lines])
 
-  if (rows.length === 0) {
-    if (!faint) return null
-    return <p className="mt-6 max-w-sm font-serif text-[15px] leading-relaxed text-(--room-muted)/70">{faint}</p>
-  }
-
   return (
     <div className="advice-tank mt-6 w-full max-w-sm">
+      {rows.length === 0 && faint ? (
+        <p className="font-serif text-[15px] leading-relaxed text-(--room-muted)/70">{faint}</p>
+      ) : null}
       {rows.map((row, i) => (
         <p
           key={row.id}

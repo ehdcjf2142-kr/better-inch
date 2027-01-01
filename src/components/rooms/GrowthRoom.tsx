@@ -8,7 +8,7 @@ import { AdviceStack } from '../AdviceStack'
 import { QuietLine } from '../QuietLine'
 
 const STAY_MS = 5000
-const HOLD_MS = 5000
+const HOLD_MS = 2000
 const RING_R = 94
 const RING_LENGTH = 2 * Math.PI * RING_R
 
@@ -24,8 +24,8 @@ export function GrowthRoom({ fragments, memo, soundOn, onGrow, onWrite }: Props)
   const [stay, setStay] = useState(0)
   const onGrowRef = useRef(onGrow)
   const fragmentsRef = useRef(fragments)
-  const stayStartRef = useRef(performance.now())
-  const holdStartRef = useRef<number | null>(null)
+  const progressRef = useRef(0)
+  const lastTickRef = useRef(performance.now())
   const holdingRef = useRef(false)
   const rafRef = useRef(0)
   const [settled, setSettled] = useState(false)
@@ -47,8 +47,9 @@ export function GrowthRoom({ fragments, memo, soundOn, onGrow, onWrite }: Props)
       setSettled(true)
       window.setTimeout(() => setSettled(false), 900)
     }
-    stayStartRef.current = performance.now()
-    holdStartRef.current = holdingRef.current ? performance.now() : null
+    progressRef.current = 0
+    lastTickRef.current = performance.now()
+    holdingRef.current = false
     setStay(0)
   }
 
@@ -60,23 +61,17 @@ export function GrowthRoom({ fragments, memo, soundOn, onGrow, onWrite }: Props)
 
   useEffect(() => {
     const tick = (now: number) => {
+      const dt = Math.min(now - lastTickRef.current, 100)
+      lastTickRef.current = now
       if (document.hidden) {
-        stayStartRef.current = now
-        holdStartRef.current = null
         holdingRef.current = false
+        progressRef.current = 0
         setStay(0)
-      } else if (holdingRef.current && holdStartRef.current !== null) {
-        const progress = Math.min((now - holdStartRef.current) / HOLD_MS, 1)
-        setStay(progress)
-        if (progress >= 1) {
-          holdingRef.current = false
-          holdStartRef.current = null
-          leaveTrace(true)
-        }
       } else {
-        const progress = Math.min((now - stayStartRef.current) / STAY_MS, 1)
-        setStay(progress)
-        if (progress >= 1) leaveTrace(false)
+        const duration = holdingRef.current ? HOLD_MS : STAY_MS
+        progressRef.current = Math.min(progressRef.current + dt / duration, 1)
+        setStay(progressRef.current)
+        if (progressRef.current >= 1) leaveTrace(holdingRef.current)
       }
       rafRef.current = requestAnimationFrame(tick)
     }
@@ -87,16 +82,10 @@ export function GrowthRoom({ fragments, memo, soundOn, onGrow, onWrite }: Props)
   const beginHold = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return
     holdingRef.current = true
-    holdStartRef.current = performance.now()
-    setStay(0)
   }
 
   const endHold = () => {
-    if (!holdingRef.current) return
     holdingRef.current = false
-    holdStartRef.current = null
-    stayStartRef.current = performance.now()
-    setStay(0)
   }
 
   return (
@@ -145,7 +134,10 @@ export function GrowthRoom({ fragments, memo, soundOn, onGrow, onWrite }: Props)
       {fragments.length === 0 && <p className="mt-6 font-serif text-base text-(--room-muted)">머묾</p>}
 
       {adviceCount === 0 && (
-        <p className="mt-3 font-serif text-[13px] text-(--room-muted)/55">5초간의 휴식</p>
+        <>
+          <p className="mt-3 font-serif text-[13px] text-(--room-muted)/55">5초간의 휴식</p>
+          <p className="mt-1 font-serif text-[13px] text-(--room-muted)/45">누르고 있으면 더 빨리 찹니다</p>
+        </>
       )}
 
       <AdviceStack
